@@ -3,7 +3,7 @@ import argparse, difflib, getpass, glob, grp, hashlib, hmac, json, os, platform,
 import subprocess, sys, tempfile, textwrap, threading, time, urllib.error, urllib.parse, urllib.request, zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "2.6"
+VERSION = "2.7"
 CONFIG_DIR = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "icaro")
 CONFIG_PATH = os.path.join(CONFIG_DIR, "config.json")
 SELF_PATH = os.path.abspath(__file__)
@@ -906,12 +906,12 @@ def run_cmd(cmd, **kw):
 
 PKG_SETS = {
     "pacman": {"motores": ["bubblewrap", "firejail", "podman"], "desarrollo": ["git", "python", "nodejs", "npm", "jdk-openjdk", "ffmpeg", "base-devel", "unzip"],
-               "gpu": ["vulkan-tools", "mesa-utils"]},
+               "gpu": ["vulkan-tools", "mesa-utils"], "app": ["pyside6", "libsecret", "libnotify"]},
     "apt-get": {"motores": ["bubblewrap", "firejail", "podman"], "desarrollo": ["git", "python3", "python3-venv", "nodejs", "npm", "default-jdk", "ffmpeg", "build-essential", "unzip"],
                 "gpu": ["vulkan-tools", "mesa-utils"]},
-    "dnf": {"motores": ["bubblewrap", "firejail", "podman"], "desarrollo": ["git", "python3", "nodejs", "npm", "java-latest-openjdk-devel", "ffmpeg-free", "gcc", "make", "unzip"],
+    "dnf": {"app": ["python3-pyside6", "libsecret", "libnotify"], "motores": ["bubblewrap", "firejail", "podman"], "desarrollo": ["git", "python3", "nodejs", "npm", "java-latest-openjdk-devel", "ffmpeg-free", "gcc", "make", "unzip"],
             "gpu": ["vulkan-tools", "glx-utils"]},
-    "zypper": {"motores": ["bubblewrap", "firejail", "podman"], "desarrollo": ["git", "python3", "nodejs", "npm", "java-21-openjdk-devel", "ffmpeg", "gcc", "make", "unzip"],
+    "zypper": {"app": ["python3-pyside6", "libsecret-tools", "libnotify-tools"], "motores": ["bubblewrap", "firejail", "podman"], "desarrollo": ["git", "python3", "nodejs", "npm", "java-21-openjdk-devel", "ffmpeg", "gcc", "make", "unzip"],
                "gpu": ["vulkan-tools", "Mesa-demo-x"]},
     "apk": {"motores": ["bubblewrap", "firejail", "podman"], "desarrollo": ["git", "python3", "nodejs", "npm", "openjdk21", "ffmpeg", "build-base", "unzip"],
             "gpu": ["vulkan-tools", "mesa-demos"]},
@@ -953,6 +953,8 @@ def cmd_completo(cfg, yes):
     else:
         sets = PKG_SETS[pm]
         groups = [("motores", "Motores de sandbox (bubblewrap, firejail, podman)"), ("desarrollo", "Herramientas (git, python, node, java, ffmpeg, compiladores)")]
+        if "app" in sets:
+            groups.append(("app", "App de escritorio Ícaro (Qt 6 / PySide6, llavero y notificaciones)"))
         if vendors:
             groups.append(("gpu", "Utilidades de GPU (%s)" % ", ".join(vendors)))
         updated = False
@@ -1281,7 +1283,8 @@ def installed_apps():
                 continue
             command = re.sub(r"\s*%[a-zA-Z]", "", entry["Exec"]).strip()
             apps[app_id] = {"id": app_id, "nombre": entry.get("Name[es]") or entry.get("Name") or app_id, "exec": command,
-                            "flatpak": command.startswith(("flatpak ", "/usr/bin/flatpak ")), "comentario": entry.get("Comment[es]") or entry.get("Comment", "")}
+                            "flatpak": command.startswith(("flatpak ", "/usr/bin/flatpak ")), "comentario": entry.get("Comment[es]") or entry.get("Comment", ""),
+                            "icono": entry.get("Icon", "")}
     return sorted(apps.values(), key=lambda a: a["nombre"].lower())
 
 
@@ -2675,6 +2678,11 @@ def app_open_window(url):
             subprocess.Popen([path, "--app=" + url, "--user-data-dir=" + APP_PROFILE, "--class=icaro", "--name=icaro", "--no-first-run", "--no-default-browser-check"],
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
             return name
+    for name in ("firefox", "librewolf", "floorp", "zen-browser"):
+        path = shutil.which(name)
+        if path:
+            subprocess.Popen([path, "--new-window", url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+            return name
     if (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")) and shutil.which("xdg-open"):
         subprocess.Popen(["xdg-open", url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
         return "xdg-open"
@@ -2950,18 +2958,78 @@ def app_post(cfg, path, body, runner):
         folder = os.path.realpath(os.path.expanduser(str(body.get("ruta") or "~")))
         if not os.path.isdir(folder):
             raise ValueError("No es una carpeta.")
-        for term in ("kgx", "gnome-terminal", "konsole", "xfce4-terminal", "alacritty", "kitty", "foot", "wezterm", "xterm"):
-            if shutil.which(term):
-                argv = {"kgx": [term, "--working-directory", folder, "--"], "gnome-terminal": [term, "--working-directory=" + folder, "--"],
-                        "konsole": [term, "--workdir", folder, "-e"], "xfce4-terminal": [term, "--working-directory", folder, "-x"],
-                        "wezterm": [term, "start", "--cwd", folder, "--"]}.get(term, [term, "-e"])
-                subprocess.Popen(argv + [sys.executable, SELF_PATH, "sesion"], cwd=folder, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-                return {"ok": True, "terminal": term}
-        raise ValueError("No encontré un emulador de terminal.")
+        return {"ok": True, "terminal": open_terminal(folder)}
     raise KeyError(path)
 
 
-def cmd_app(cfg, no_window=False):
+TERMINALS = ["konsole", "gnome-terminal", "kgx", "ptyxis", "xfce4-terminal", "ghostty", "alacritty", "kitty", "foot", "wezterm", "lxterminal", "xterm"]
+
+
+def open_terminal(folder, args=("sesion",)):
+    desktop = (os.environ.get("XDG_CURRENT_DESKTOP") or "").upper()
+    order = TERMINALS[:]
+    first = {"KDE": "konsole", "GNOME": "kgx", "XFCE": "xfce4-terminal"}.get(desktop.split(":")[-1] if desktop else "", "")
+    if first:
+        order.insert(0, first)
+    env_term = os.environ.get("TERMINAL", "")
+    if env_term:
+        order.insert(0, env_term)
+    for term in order:
+        if not shutil.which(term):
+            continue
+        name = os.path.basename(term)
+        argv = {"kgx": [term, "--working-directory", folder, "--"], "gnome-terminal": [term, "--working-directory=" + folder, "--"],
+                "ptyxis": [term, "--working-directory", folder, "--"], "konsole": [term, "--workdir", folder, "-e"],
+                "xfce4-terminal": [term, "--working-directory", folder, "-x"], "wezterm": [term, "start", "--cwd", folder, "--"],
+                "kitty": [term, "--directory", folder], "alacritty": [term, "--working-directory", folder, "-e"],
+                "foot": [term, "--working-directory", folder]}.get(name, [term, "-e"])
+        subprocess.Popen(argv + [sys.executable, SELF_PATH] + list(args), cwd=folder, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        return name
+    raise ValueError("No encontré un emulador de terminal (instala konsole, gnome-terminal, alacritty, kitty…).")
+
+
+def native_app_error():
+    if not os.path.isfile(os.path.join(APP_FILES, "icaro_app.py")):
+        return "Falta icaro_app.py junto a icaro.py: icaro actualizar"
+    try:
+        from PySide6 import QtSvg, QtWidgets
+        del QtSvg, QtWidgets
+    except ImportError:
+        return "falta PySide6"
+    return ""
+
+
+def pyside_hint():
+    pm, _ = package_manager()
+    return {"pacman": "sudo pacman -S --needed pyside6", "dnf": "sudo dnf install python3-pyside6", "zypper": "sudo zypper install python3-pyside6",
+            "apt-get": "sudo apt install python3-pyside6.qtwidgets python3-pyside6.qtsvg"}.get(pm, "pip install --user PySide6")
+
+
+def cmd_app(cfg, no_window=False, navegador=False):
+    if not navegador and not no_window:
+        problem = native_app_error()
+        if problem == "falta PySide6" and sys.stdin.isatty():
+            pm, install = package_manager()
+            pkgs = (PKG_SETS.get(pm) or {}).get("app")
+            say("  La app de escritorio usa Qt 6 (PySide6) y no está instalado.", AMBER, True)
+            if pkgs and ask_yes("¿Instalar %s con %s?" % (pkgs[0], pm), True):
+                run_cmd(install + [pkgs[0]])
+                problem = native_app_error()
+        if not problem:
+            if APP_FILES not in sys.path:
+                sys.path.insert(0, APP_FILES)
+            import icaro_app
+            return icaro_app.run(sys.modules[__name__], cfg)
+        if problem == "falta PySide6":
+            say("  Falta PySide6 (Qt 6). Instálalo con:  " + pyside_hint(), RED, True)
+            say("  Mientras tanto puedes usar la versión en el navegador:  icaro app --navegador", DIM)
+            return 1
+        say("  " + problem, RED, True)
+        return 1
+    return cmd_app_web(cfg, no_window)
+
+
+def cmd_app_web(cfg, no_window=False):
     existing = app_existing()
     if existing:
         url = "http://127.0.0.1:%d/#t=%s" % (existing["port"], existing["token"])
@@ -3004,7 +3072,15 @@ def cmd_app(cfg, no_window=False):
     return 0
 
 
+def packaged():
+    return SELF_PATH.startswith(("/usr/", "/opt/"))
+
+
 def install_desktop(quiet=False):
+    if packaged():
+        if not quiet:
+            say("  La entrada del menú la instala el paquete (/usr/share/applications/icaro.desktop).", DIM)
+        return 0
     icon_src = os.path.join(APP_FILES, "icaro.svg")
     if os.path.isfile(icon_src):
         os.makedirs(os.path.dirname(ICON_PATH), exist_ok=True)
@@ -3027,8 +3103,12 @@ def cmd_actualizar(cfg):
     if not cfg["base"]:
         say("  No sé de dónde descargar. Reinstala con el comando de la web.", RED, True)
         return 1
+    if packaged():
+        say("  icaro está instalado como paquete del sistema (%s)." % APP_FILES, AMBER, True)
+        say("  Actualiza con:  curl -fsSL %s/i | bash -s -- --paquete" % cfg["base"].rstrip("/"), BONE)
+        return 1
     got = {}
-    for name in ("icaro.py", "app.html", "icaro.svg"):
+    for name in ("icaro.py", "icaro_app.py", "app.html", "icaro.svg"):
         url = cfg["base"].rstrip("/") + "/linux/" + name
         try:
             with urllib.request.urlopen(url, timeout=20) as res:
@@ -3080,7 +3160,8 @@ def main(argv=None):
     p.add_argument("--acepto", action="store_true", help="lab: acepta el aviso de responsabilidad sin terminal")
     p.add_argument("-p", "--pedir", help="sesión: envía este mensaje; sin terminal responde y termina")
     p.add_argument("-c", "--continuar", action="store_true", help="sesión: retoma la última sesión de esta carpeta")
-    p.add_argument("--sin-ventana", action="store_true", help="app: no abrir ventana, solo mostrar la URL")
+    p.add_argument("--sin-ventana", action="store_true", help="app --navegador: no abrir ventana, solo mostrar la URL")
+    p.add_argument("--navegador", action="store_true", help="app: usar la versión web en tu navegador en lugar de la app de escritorio")
     argv = list(sys.argv[1:] if argv is None else argv)
     i = 0
     while i < len(argv) - 1:
@@ -3121,12 +3202,14 @@ def main(argv=None):
         save_config(cfg)
         install_desktop(quiet=True)
         say("  ✓ icaro instalado: terminal (icaro) y app Ícaro (menú de aplicaciones).", ORANGE, True)
+        if native_app_error() == "falta PySide6":
+            say("  Para la app de escritorio instala Qt 6:  " + pyside_hint(), AMBER)
         return 0
     if args.orden == "instalar-app":
         return install_desktop()
     if args.orden == "app":
         save_config(cfg)
-        return cmd_app(cfg, args.sin_ventana)
+        return cmd_app(cfg, args.sin_ventana, args.navegador)
     if args.orden == "config":
         if not explicit and sys.stdin.isatty():
             interactive_config(cfg)

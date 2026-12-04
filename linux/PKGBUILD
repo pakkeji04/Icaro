@@ -1,0 +1,44 @@
+# Proyecto Ícaro: paquete para Arch Linux y derivadas (CachyOS, EndeavourOS, Manjaro, Garuda…)
+# Desde esta carpeta (linux/):   makepkg -si
+# Sin clonar nada:               curl -fsSL https://pakkeji04.github.io/Icaro/i | bash -s -- --paquete
+pkgname=icaro
+pkgver=2.7
+pkgrel=1
+pkgdesc="Terminal de IA, laboratorio y app de escritorio de Proyecto Ícaro"
+arch=('any')
+url="https://pakkeji04.github.io/Icaro"
+license=('custom')
+depends=('python' 'pyside6' 'bubblewrap' 'git')
+optdepends=('github-cli: acceso a tu cuenta de GitHub'
+            'libsecret: claves y tokens en el llavero del sistema'
+            'libnotify: aviso de escritorio cuando la IA pide permiso'
+            'sudo: /root en la terminal de IA'
+            'firejail: motor de sandbox alternativo'
+            'podman: motor de sandbox con contenedores'
+            'ollama: IA local')
+source=('icaro.py' 'icaro_app.py' 'app.html' 'icaro.svg')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP')
+
+package() {
+  install -Dm644 icaro.py "$pkgdir/usr/lib/icaro/icaro.py"
+  install -Dm644 icaro_app.py "$pkgdir/usr/lib/icaro/icaro_app.py"
+  install -Dm644 app.html "$pkgdir/usr/lib/icaro/app.html"
+  install -Dm644 icaro.svg "$pkgdir/usr/lib/icaro/icaro.svg"
+  install -Dm644 icaro.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/icaro.svg"
+  install -dm755 "$pkgdir/usr/bin" "$pkgdir/usr/share/applications"
+  printf '#!/bin/sh\nexec /usr/bin/python3 /usr/lib/icaro/icaro.py "$@"\n' > "$pkgdir/usr/bin/icaro"
+  chmod 755 "$pkgdir/usr/bin/icaro"
+  cat > "$pkgdir/usr/share/applications/icaro.desktop" <<'DESKTOP'
+[Desktop Entry]
+Type=Application
+Name=Ícaro
+GenericName=Laboratorio de IA
+Comment=Laboratorio de IA, aplicaciones, cuentas y accesos de Proyecto Ícaro
+Exec=icaro app
+Icon=icaro
+Terminal=false
+Categories=Development;Utility;Qt;
+Keywords=IA;AI;laboratorio;icaro;
+StartupWMClass=icaro
+DESKTOP
+}

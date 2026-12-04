@@ -2,10 +2,12 @@
 set -euo pipefail
 
 COMPLETO=""
+PAQUETE=""
 EXTRA=()
 for arg in "$@"; do
   case "$arg" in
     --completo) COMPLETO=1 ;;
+    --paquete) PAQUETE=1 ;;
     *) EXTRA+=("$arg") ;;
   esac
 done
@@ -25,8 +27,35 @@ if ! command -v python3 >/dev/null 2>&1; then
   echo "Falta python3." >&2; exit 1
 fi
 
+FILES="icaro.py icaro_app.py app.html icaro.svg"
+
+if [ -n "$PAQUETE" ]; then
+  command -v makepkg >/dev/null 2>&1 || { echo "--paquete es para Arch y derivadas (CachyOS, EndeavourOS, Manjaro…): no encontré makepkg." >&2; exit 1; }
+  [ "$(id -u)" -ne 0 ] || { echo "makepkg no se ejecuta como root: usa tu usuario normal (pedirá sudo para instalar)." >&2; exit 1; }
+  TMP="$(mktemp -d)"
+  trap 'rm -rf "$TMP"' EXIT
+  for f in PKGBUILD $FILES; do
+    if [ -n "${ICARO_SRC:-}" ]; then cp "$ICARO_SRC/linux/$f" "$TMP/$f"; else curl -fsSL "${BASE%/}/linux/$f" -o "$TMP/$f"; fi
+  done
+  python3 -c 'import sys; compile(open(sys.argv[1], encoding="utf-8").read(), "icaro.py", "exec")' "$TMP/icaro.py"
+  sed -i "s|https://pakkeji04.github.io/Icaro|${BASE%/}|g" "$TMP/PKGBUILD"
+  if [ -r /dev/tty ] && [ -t 1 ]; then
+    (cd "$TMP" && makepkg -si --needed </dev/tty)
+  else
+    (cd "$TMP" && makepkg -si --needed --noconfirm)
+  fi
+  if [ -e "$BIN/icaro" ] && grep -q "icaro/icaro.py" "$BIN/icaro" 2>/dev/null; then
+    echo "Tienes también la instalación de usuario (~/.local/bin/icaro), que tiene prioridad en el PATH. Para usar solo el paquete:"
+    echo "  rm ~/.local/bin/icaro ~/.local/share/applications/icaro.desktop"
+  fi
+  /usr/bin/icaro instalado --base "${BASE%/}" >/dev/null 2>&1 || true
+  printf '\n\033[1;38;2;224;69;43m▲ Aviso:\033[0m revisar los cambios y decidir qué acceso das a las IAs a tu equipo y a tus cuentas es responsabilidad tuya (icaro aviso).\n'
+  echo "Listo: paquete icaro instalado. Terminal de IA: icaro · App: Ícaro en el menú de aplicaciones (o icaro app)."
+  exit 0
+fi
+
 mkdir -p "$DIR" "$BIN"
-for f in icaro.py app.html icaro.svg; do
+for f in $FILES; do
   if [ -n "${ICARO_SRC:-}" ]; then
     cp "$ICARO_SRC/linux/$f" "$DIR/$f.new"
   else
@@ -34,7 +63,7 @@ for f in icaro.py app.html icaro.svg; do
   fi
 done
 python3 -c 'import sys; compile(open(sys.argv[1], encoding="utf-8").read(), "icaro.py", "exec")' "$DIR/icaro.py.new"
-for f in icaro.py app.html icaro.svg; do mv "$DIR/$f.new" "$DIR/$f"; done
+for f in $FILES; do mv "$DIR/$f.new" "$DIR/$f"; done
 printf '#!/bin/sh\nexec python3 "%s/icaro.py" "$@"\n' "$DIR" > "$BIN/icaro"
 chmod +x "$BIN/icaro"
 python3 "$DIR/icaro.py" instalado --base "${BASE%/}"
