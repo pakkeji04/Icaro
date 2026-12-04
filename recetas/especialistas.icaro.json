@@ -1,0 +1,27 @@
+{
+  "icaro": "receta",
+  "version": 1,
+  "nombre": "Especialistas · 4 APIs",
+  "agentes": [
+    {
+      "kind": "cloud",
+      "pid": "gemini"
+    },
+    {
+      "kind": "cloud",
+      "pid": "deepseek"
+    },
+    {
+      "kind": "cloud",
+      "pid": "claude"
+    },
+    {
+      "kind": "cloud",
+      "pid": "chatgpt"
+    }
+  ],
+  "estrategia": "specialty",
+  "relevo": true,
+  "carriles": 2,
+  "parches": false
+}

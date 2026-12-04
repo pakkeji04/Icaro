@@ -1,0 +1,34 @@
+{
+  "icaro": "receta",
+  "version": 1,
+  "nombre": "100% gratis · Gemini + Ollama",
+  "agentes": [
+    {
+      "kind": "cloud",
+      "pid": "gemini",
+      "skills": [
+        "architecture",
+        "docs"
+      ]
+    },
+    {
+      "kind": "local",
+      "preset": "ollama",
+      "model": "qwen2.5-coder:7b",
+      "skills": [
+        "logic",
+        "ui",
+        "docs"
+      ]
+    }
+  ],
+  "estrategia": "specialty",
+  "relevo": true,
+  "carriles": 2,
+  "parches": true,
+  "autocorregir": {
+    "on": true,
+    "max": 3,
+    "agent": ""
+  }
+}

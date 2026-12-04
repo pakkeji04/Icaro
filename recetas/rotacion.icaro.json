@@ -1,0 +1,40 @@
+{
+  "icaro": "receta",
+  "version": 1,
+  "nombre": "Capas gratuitas · Gemini + OpenRouter + Groq",
+  "agentes": [
+    {
+      "kind": "cloud",
+      "pid": "gemini",
+      "skills": [
+        "architecture",
+        "docs"
+      ]
+    },
+    {
+      "kind": "cloud",
+      "pid": "openrouter",
+      "skills": [
+        "logic",
+        "docs"
+      ]
+    },
+    {
+      "kind": "cloud",
+      "pid": "groq",
+      "skills": [
+        "ui",
+        "logic"
+      ]
+    }
+  ],
+  "estrategia": "balanced",
+  "relevo": true,
+  "carriles": 3,
+  "parches": true,
+  "autocorregir": {
+    "on": true,
+    "max": 2,
+    "agent": ""
+  }
+}

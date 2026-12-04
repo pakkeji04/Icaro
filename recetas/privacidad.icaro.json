@@ -1,0 +1,37 @@
+{
+  "icaro": "receta",
+  "version": 1,
+  "nombre": "Privacidad total en Linux",
+  "agentes": [
+    {
+      "kind": "local",
+      "preset": "ollama",
+      "model": "qwen2.5-coder:7b",
+      "skills": [
+        "architecture",
+        "logic",
+        "ui",
+        "docs"
+      ]
+    }
+  ],
+  "estrategia": "local",
+  "relevo": false,
+  "carriles": 1,
+  "parches": true,
+  "proxy": "",
+  "autocorregir": {
+    "on": true,
+    "max": 3,
+    "agent": ""
+  },
+  "linux": {
+    "backend": "bwrap",
+    "permRead": true,
+    "permWrite": true,
+    "permExec": true,
+    "permNoNet": true,
+    "permOrch": false,
+    "permConfirm": true
+  }
+}

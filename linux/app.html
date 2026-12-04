@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="color-scheme" content="dark" />
+<title>Ícaro</title>
+<link rel="icon" href="/icaro.svg" />
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@125,800&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #0b0a09; --bg-2: #11100e; --bg-3: #181613; --panel: #100f0d;
+    --line: rgba(217, 209, 195, .10); --line-2: rgba(217, 209, 195, .19); --line-3: rgba(217, 209, 195, .34);
+    --bone: #d9d1c3; --bone-2: #b8b0a2; --dim: #8b857a; --mute: #5f5a52;
+    --rust: #e2683c; --sage: #9dbb8a; --amber: #e0a84a; --blood: #e05a4f;
+    --serif: 'Instrument Serif', 'Times New Roman', serif;
+    --sans: 'Space Grotesk', system-ui, sans-serif;
+    --mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', monospace;
+    --wide: 'Archivo', 'Space Grotesk', sans-serif;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--bone); font: 14px/1.5 var(--sans); -webkit-font-smoothing: antialiased; display: grid; grid-template-columns: 232px minmax(0, 1fr); overflow: hidden; }
+  ::selection { background: var(--bone); color: var(--bg); }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  a { color: inherit; }
+  .mono { font-family: var(--mono); }
+  .muted { color: var(--dim); }
+  .eyebrow { font: 500 10.5px/1.2 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--dim); }
+  svg.i { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+  aside { border-right: 1px solid var(--line-2); background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
+  .brand { display: flex; align-items: center; gap: 12px; padding: 18px 18px 16px; border-bottom: 1px solid var(--line); }
+  .brand img { width: 34px; height: 34px; }
+  .brand b { display: block; font: 800 17px/1 var(--wide); font-stretch: 125%; letter-spacing: .02em; }
+  .brand span { font: 10.5px/1.4 var(--mono); color: var(--dim); }
+  nav { display: grid; padding: 10px 8px; gap: 2px; }
+  nav button { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 12px; border: 1px solid transparent; background: none; cursor: pointer; text-align: left;
+    font: 500 11px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--bone-2); }
+  nav button:hover { color: var(--bone); background: rgba(217, 209, 195, .04); }
+  nav button.on { color: var(--bone); border-color: var(--line-2); background: var(--bg-3); }
+  nav button.on svg { color: var(--rust); }
+  nav .badge { margin-left: auto; font-size: 9.5px; padding: 2px 6px; background: var(--rust); color: #140b06; letter-spacing: .06em; }
+  .side-foot { margin-top: auto; padding: 14px 18px; border-top: 1px solid var(--line); display: grid; gap: 6px; font: 11px/1.45 var(--mono); color: var(--dim); }
+  .side-foot .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--mute); margin-right: 6px; }
+  .side-foot .dot.on { background: var(--sage); }
+  .side-foot a { color: #f0a199; cursor: pointer; text-decoration: none; }
+
+  main { overflow: auto; min-height: 0; }
+  .page { display: none; padding: 26px 30px 40px; max-width: 1280px; }
+  .page.on { display: block; }
+  .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+  h1 { margin: 6px 0 0; font: 400 34px/1 var(--serif); letter-spacing: -.01em; }
+  h1 em { color: var(--rust); }
+  h2 { margin: 0 0 10px; font: 500 11px/1.2 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--bone-2); }
+
+  .card { border: 1px solid var(--line-2); background: var(--bg-2); padding: 16px; }
+  .grid2 { display: grid; grid-template-columns: minmax(320px, 400px) minmax(0, 1fr); gap: 18px; align-items: start; }
+  .stack { display: grid; gap: 14px; }
+  label.f { display: grid; gap: 6px; }
+  label.f > span { font: 500 10.5px/1.2 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+  .field { width: 100%; height: 38px; padding: 0 11px; border: 1px solid var(--line-2); background: var(--bg); outline: none; }
+  textarea.field { height: auto; min-height: 96px; padding: 10px 11px; resize: vertical; line-height: 1.5; }
+  .field:focus { border-color: var(--line-3); }
+  select.field { appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--dim) 50%), linear-gradient(135deg, var(--dim) 50%, transparent 50%);
+    background-position: calc(100% - 15px) 16px, calc(100% - 10px) 16px; background-size: 5px 5px; background-repeat: no-repeat; padding-right: 28px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 38px; padding: 0 14px; border: 1px solid var(--line-2); background: transparent; cursor: pointer;
+    font: 500 10.5px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; }
+  .btn:hover { border-color: var(--line-3); background: rgba(217, 209, 195, .05); }
+  .btn:disabled { opacity: .4; cursor: default; }
+  .btn-solid { background: var(--bone); color: var(--bg); border-color: var(--bone); }
+  .btn-solid:hover { background: #ece5d8; }
+  .btn-rust { background: var(--rust); border-color: var(--rust); color: #140b06; }
+  .btn-rust:hover { background: #ee7a50; border-color: #ee7a50; }
+  .btn-red { border-color: rgba(224, 90, 79, .6); color: #f0a199; }
+  .btn-sm { height: 30px; padding: 0 10px; font-size: 10px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--line-2); background: transparent; cursor: pointer;
+    font: 11px/1 var(--mono); color: var(--bone-2); }
+  .chip:hover { border-color: var(--line-3); color: var(--bone); }
+  .chip.on { background: var(--bone); color: var(--bg); border-color: var(--bone); }
+  .chip.sens { border-color: rgba(224, 168, 74, .45); color: #f0cf95; }
+  .chip.sens.on { background: #f0a199; border-color: #f0a199; color: var(--bg); }
+  .chip .x { opacity: .6; }
+  .chip.ghost { border-style: dashed; }
+
+  .aviso-box { display: flex; gap: 12px; border: 1px solid rgba(224, 90, 79, .45); background: rgba(224, 90, 79, .06); padding: 12px 14px; }
+  .aviso-box svg { color: var(--blood); margin-top: 2px; }
+  .aviso-box b { display: block; font: 500 11.5px/1.3 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: #f0a199; }
+  .aviso-box p { margin: 4px 0 0; font-size: 12.5px; color: var(--bone-2); }
+  .warn { padding: 9px 11px; border: 1px solid rgba(224, 168, 74, .45); background: rgba(224, 168, 74, .06); color: #f0cf95; font: 11.5px/1.5 var(--mono); }
+  .warn.err { border-color: rgba(224, 90, 79, .5); background: rgba(224, 90, 79, .07); color: #f0a199; }
+
+  .live-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+  .live-head b { display: block; font: 500 15px/1.35 var(--sans); }
+  .meta { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 6px; font: 11px/1.4 var(--mono); color: var(--dim); }
+  .meta .sens { color: #f0a199; }
+  .state { flex: none; font: 500 10px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; padding: 6px 8px; border: 1px solid var(--line-2); color: var(--bone-2); }
+  .state.trabajando { color: var(--amber); border-color: rgba(224, 168, 74, .5); }
+  .state.terminado { color: var(--sage); border-color: rgba(157, 187, 138, .5); }
+  .state.error { color: #f0a199; border-color: rgba(224, 90, 79, .5); }
+  .thinking { display: inline-flex; align-items: center; gap: 8px; font: 11.5px/1 var(--mono); color: var(--amber); }
+  .thinking i { width: 8px; height: 8px; background: var(--rust); animation: pulse 1s infinite ease-in-out; }
+  @keyframes pulse { 50% { opacity: .25; transform: scale(.6); } }
+
+  .steps { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line-2); background: #080706; max-height: 300px; overflow: auto; }
+  .steps li { display: grid; grid-template-columns: 26px 16px 78px minmax(0, 1fr); gap: 8px; align-items: baseline; padding: 6px 10px; border-bottom: 1px solid var(--line); font: 11.5px/1.45 var(--mono); color: var(--bone-2); }
+  .steps li[data-out] { cursor: pointer; }
+  .steps li:hover { background: rgba(217, 209, 195, .03); }
+  .steps .n { color: var(--mute); } .steps .ic { color: var(--rust); }
+  .steps .ac { color: var(--amber); text-transform: uppercase; letter-spacing: .08em; font-size: 10px; }
+  .steps .dt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .steps .dt small { color: var(--mute); margin-left: 6px; }
+  .steps li.bad .ic, .steps li.bad .ac { color: #f0a199; }
+  .steps pre { grid-column: 1 / -1; margin: 4px 0 2px; padding: 8px; background: var(--bg-2); border: 1px solid var(--line); white-space: pre-wrap; max-height: 220px; overflow: auto; color: var(--bone-2); }
+  .empty { padding: 18px; color: var(--mute); font: 12px/1.5 var(--mono); }
+
+  .pending { border: 1px solid var(--rust); background: rgba(226, 104, 60, .07); padding: 14px; display: grid; gap: 10px; }
+  .pending b { font: 500 11px/1.2 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--rust); }
+  .diff { margin: 0; max-height: 320px; overflow: auto; padding: 10px; background: #080706; border: 1px solid var(--line-2); font: 11.5px/1.5 var(--mono); white-space: pre; }
+  .diff .a { color: #f6b07f; } .diff .d { color: #f0a199; } .diff .h { color: var(--mute); }
+
+  .files { display: grid; grid-template-columns: 210px minmax(0, 1fr); border: 1px solid var(--line-2); min-height: 280px; }
+  .file-list { border-right: 1px solid var(--line-2); overflow: auto; max-height: 360px; }
+  .file-list button { display: block; width: 100%; padding: 6px 10px; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; cursor: pointer; font: 11.5px/1.4 var(--mono); color: var(--bone-2);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .file-list button.on, .file-list button:hover { background: var(--bg-3); color: var(--bone); }
+  .viewer { display: grid; grid-template-rows: auto 1fr; min-width: 0; }
+  .viewer-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--line); font: 11px/1.4 var(--mono); color: var(--dim); }
+  .viewer pre { margin: 0; padding: 10px; overflow: auto; max-height: 330px; font: 11.5px/1.5 var(--mono); white-space: pre; }
+  .viewer iframe { width: 100%; height: 330px; border: 0; background: #fff; }
+
+  table { width: 100%; border-collapse: collapse; font: 12px/1.45 var(--mono); }
+  th { text-align: left; font: 500 10px/1.2 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); padding: 8px 10px; border-bottom: 1px solid var(--line-2); }
+  td { padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  tr:hover td { background: rgba(217, 209, 195, .02); }
+  .tag { display: inline-block; padding: 2px 7px; border: 1px solid var(--line-2); font-size: 10.5px; color: var(--bone-2); }
+  .tag.ok { color: var(--sage); border-color: rgba(157, 187, 138, .45); }
+  .tag.no { color: var(--mute); }
+  .tag.bad { color: #f0a199; border-color: rgba(224, 90, 79, .45); }
+  .meter { width: 90px; height: 5px; background: var(--bg-3); display: inline-block; vertical-align: middle; margin-left: 8px; }
+  .meter i { display: block; height: 100%; background: var(--rust); }
+  .key-row { display: flex; gap: 6px; }
+  .key-row .field { height: 30px; font-size: 12px; }
+
+  .tabs { display: flex; gap: 0; border-bottom: 1px solid var(--line-2); margin-bottom: 14px; }
+  .tabs button { height: 36px; padding: 0 14px; border: 0; border-bottom: 2px solid transparent; background: none; cursor: pointer; font: 500 10.5px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+  .tabs button.on { color: var(--bone); border-bottom-color: var(--rust); }
+  .pick { display: grid; gap: 0; border: 1px solid var(--line-2); max-height: 340px; overflow: auto; }
+  .pick label { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .pick label:hover { background: rgba(217, 209, 195, .03); }
+  .pick input { accent-color: var(--rust); }
+  .pick small { display: block; color: var(--dim); font: 11px/1.4 var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pick .sel { font: 10px/1 var(--mono); }
+  .folder-path { font: 11.5px/1.4 var(--mono); color: var(--bone-2); padding: 8px 10px; border: 1px solid var(--line-2); border-bottom: 0; background: var(--bg); display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+  .profiles { display: grid; gap: 8px; }
+  .profile { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 12px; border: 1px solid var(--line-2); background: var(--bg); cursor: pointer; }
+  .profile.on { border-color: var(--rust); }
+  .profile b { font: 500 13px/1.3 var(--sans); }
+  .profile small { display: block; margin-top: 4px; font: 11px/1.45 var(--mono); color: var(--dim); }
+  .kv { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 6px 12px; font: 12px/1.5 var(--mono); }
+  .kv dt { color: var(--rust); font-weight: 500; letter-spacing: .06em; }
+  .kv dd { margin: 0; color: var(--bone); }
+
+  .modal { position: fixed; inset: 0; background: rgba(5, 4, 3, .78); display: none; place-items: center; z-index: 50; padding: 20px; }
+  .modal.on { display: grid; }
+  .modal .box { width: min(640px, 100%); max-height: 90vh; overflow: auto; border: 1px solid var(--line-3); background: var(--bg-2); padding: 22px; display: grid; gap: 14px; }
+  .modal h3 { margin: 0; font: 400 26px/1.1 var(--serif); }
+  .modal ul { margin: 0; padding-left: 18px; color: var(--bone-2); font-size: 13px; }
+  .toast { position: fixed; right: 18px; bottom: 18px; z-index: 60; padding: 10px 14px; border: 1px solid var(--line-3); background: var(--bg-3); font: 12px/1.4 var(--mono); max-width: 420px; opacity: 0; transform: translateY(8px); transition: .2s; pointer-events: none; }
+  .toast.on { opacity: 1; transform: none; }
+  .toast.err { border-color: rgba(224, 90, 79, .6); color: #f0a199; }
+  @media (max-width: 1000px) { .grid2 { grid-template-columns: 1fr; } body { grid-template-columns: 64px minmax(0, 1fr); } .brand div, nav span, nav .badge, .side-foot { display: none; } nav button { justify-content: center; } }
+</style>
+</head>
+<body>
+<aside>
+  <div class="brand"><img src="/icaro.svg" alt="" /><div><b>ÍCARO</b><span id="verLabel">app</span></div></div>
+  <nav id="nav">
+    <button data-p="lab" class="on"><svg class="i" data-i="flask"></svg><span>Laboratorio</span><em class="badge" id="labBadge" hidden>activo</em></button>
+    <button data-p="hist"><svg class="i" data-i="clock"></svg><span>Historial</span></button>
+    <button data-p="ias"><svg class="i" data-i="cpu"></svg><span>IAs</span></button>
+    <button data-p="acc"><svg class="i" data-i="shield"></svg><span>Accesos</span></button>
+    <button data-p="eq"><svg class="i" data-i="monitor"></svg><span>Equipo</span></button>
+  </nav>
+  <div class="side-foot">
+    <div><span class="dot" id="dotMotor"></span><span id="footMotor">sandbox</span></div>
+    <div><span class="dot" id="dotPuente"></span><span id="footPuente">puente</span></div>
+    <a id="footAviso">▲ Aviso</a>
+  </div>
+</aside>
+
+<main>
+  <!-- LABORATORIO -->
+  <section class="page on" id="p-lab">
+    <div class="page-head"><div><div class="eyebrow">Laboratorio de IA</div><h1>Asigna una tarea y <em>mira cómo toma forma</em></h1></div></div>
+    <div class="grid2">
+      <div class="stack">
+        <div class="aviso-box"><svg class="i" data-i="alert"></svg><div><b>Tu responsabilidad</b><p>Revisar cada cambio y decidir qué aplicaciones, cuentas, carpetas o hardware das a las IAs es responsabilidad exclusivamente tuya.</p></div></div>
+        <div class="card stack">
+          <label class="f"><span>Tarea</span><textarea class="field" id="labTarea" placeholder="Ej.: crea una CLI en Python que ordene mis fotos por fecha, con pruebas"></textarea></label>
+          <div class="row">
+            <label class="f"><span>Proveedor</span><select class="field" id="labProv"></select></label>
+            <label class="f"><span>Modelo</span><input class="field mono" id="labModelo" /></label>
+          </div>
+          <label class="f" id="labUrlWrap" hidden><span>URL del servidor (/v1)</span><input class="field mono" id="labUrl" placeholder="http://localhost:8000/v1" /></label>
+          <label class="f"><span>Perfil de accesos</span><select class="field" id="labPerfil"></select></label>
+          <div class="f"><span class="eyebrow">Accesos</span><div class="chips" id="labChips"></div></div>
+          <div class="row">
+            <label class="f"><span>Aprobar</span><select class="field" id="labAprobar"></select></label>
+            <label class="f"><span>Pasos máx.</span><input class="field mono" id="labPasos" type="number" min="1" max="200" /></label>
+          </div>
+          <label class="f"><span>Partir de una carpeta tuya (opcional)</span>
+            <div class="key-row"><input class="field mono" id="labDesde" placeholder="trabaja sobre una copia" /><button class="btn btn-sm" type="button" id="labDesdeBtn">Elegir</button></div></label>
+          <div id="labWarn"></div>
+          <button class="btn btn-rust" id="labStart"><svg class="i" data-i="play"></svg>Iniciar laboratorio</button>
+        </div>
+      </div>
+      <div class="stack" id="live">
+        <div class="card stack">
+          <div class="live-head"><div><div class="eyebrow" id="liveId">Sin laboratorio</div><b id="liveTarea">Inicia una tarea o abre una del historial.</b><div class="meta" id="liveMeta"></div></div><span class="state" id="liveState">—</span></div>
+          <div id="liveThinking"></div>
+          <div id="livePending"></div>
+          <ul class="steps" id="liveSteps"><li class="empty">Los pasos de la IA aparecerán aquí.</li></ul>
+          <div id="liveSummary"></div>
+          <div class="btns" id="liveActions"></div>
+        </div>
+        <div class="files"><div class="file-list" id="liveFiles"></div><div class="viewer"><div class="viewer-bar"><span id="viewName">—</span><span class="btns" id="viewBtns"></span></div><div id="viewBody"><pre class="muted">Selecciona un archivo.</pre></div></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- HISTORIAL -->
+  <section class="page" id="p-hist">
+    <div class="page-head"><div><div class="eyebrow">Historial</div><h1>Laboratorios y <em>sesiones</em></h1></div><button class="btn btn-sm" id="histReload">Actualizar</button></div>
+    <div class="card"><table><thead><tr><th>Inicio</th><th>Tipo</th><th>Tarea</th><th>Estado</th><th>Pasos</th><th></th></tr></thead><tbody id="histBody"></tbody></table></div>
+  </section>
+
+  <!-- IAS -->
+  <section class="page" id="p-ias">
+    <div class="page-head"><div><div class="eyebrow">IAs</div><h1>Proveedores, claves y <em>uso de hoy</em></h1></div><button class="btn btn-sm" id="iasReload">Actualizar</button></div>
+    <div class="stack">
+      <div class="warn" id="iasKeyring"></div>
+      <div class="card"><table><thead><tr><th>Proveedor</th><th>Modelo</th><th>Clave</th><th>Hoy</th><th>Estado</th><th>Clave nueva</th><th></th></tr></thead><tbody id="iasBody"></tbody></table></div>
+    </div>
+  </section>
+
+  <!-- ACCESOS -->
+  <section class="page" id="p-acc">
+    <div class="page-head"><div><div class="eyebrow">Accesos</div><h1>Aplicaciones, carpetas, cuentas y <em>hardware</em></h1></div></div>
+    <div class="grid2">
+      <div class="stack">
+        <div class="card stack"><h2>Perfiles</h2><div class="profiles" id="profList"></div><button class="btn btn-sm" id="profNew"><svg class="i" data-i="plus"></svg>Perfil nuevo</button></div>
+        <div class="aviso-box"><svg class="i" data-i="alert"></svg><div><b>Accesos sensibles</b><p>Cuentas, tokens, carpetas con escritura, internet y «sin sandbox» permiten a la IA actuar en tu nombre. Concédelos solo a tareas que vas a revisar.</p></div></div>
+      </div>
+      <div class="card stack">
+        <div class="row"><label class="f"><span>Nombre del perfil</span><input class="field mono" id="profName" placeholder="web-github" /></label><label class="f"><span>Nota</span><input class="field" id="profNota" /></label></div>
+        <div class="f"><span class="eyebrow">Accesos del perfil</span><div class="chips" id="profChips"></div></div>
+        <div class="tabs" id="accTabs">
+          <button data-t="apps" class="on">Aplicaciones</button><button data-t="dirs">Carpetas</button><button data-t="cuentas">Cuentas</button><button data-t="tokens">Tokens</button><button data-t="hw">Hardware</button>
+        </div>
+        <div data-tp="apps"><input class="field" id="appSearch" placeholder="Buscar aplicación…" style="margin-bottom:8px" /><div class="pick" id="appList"><div class="empty">Cargando…</div></div></div>
+        <div data-tp="dirs" hidden>
+          <div class="folder-path"><span id="dirPath">~</span><span class="btns"><button class="btn btn-sm" id="dirUp">Subir</button><button class="btn btn-sm" id="dirRo">+ Solo lectura</button><button class="btn btn-sm btn-red" id="dirRw">+ Lectura y escritura</button></span></div>
+          <div class="pick" id="dirList"></div>
+        </div>
+        <div data-tp="cuentas" hidden><div class="pick" id="accList"></div></div>
+        <div data-tp="tokens" hidden class="stack">
+          <div class="pick" id="tokList"></div>
+          <div class="row"><input class="field mono" id="tokName" placeholder="NOTION_TOKEN" /><div class="key-row"><input class="field mono" id="tokVal" type="password" placeholder="valor (no se muestra a la IA en pantalla)" autocomplete="off" /><button class="btn btn-sm" id="tokSave">Guardar</button></div></div>
+        </div>
+        <div data-tp="hw" hidden><div class="pick" id="hwList"></div></div>
+        <div id="profWarn"></div>
+        <div class="btns"><button class="btn btn-solid" id="profSave">Guardar perfil</button><button class="btn btn-red" id="profDel">Borrar</button></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- EQUIPO -->
+  <section class="page" id="p-eq">
+    <div class="page-head"><div><div class="eyebrow">Equipo</div><h1 id="eqTitle">—</h1></div></div>
+    <div class="grid2">
+      <div class="card"><dl class="kv" id="eqInfo"></dl></div>
+      <div class="stack">
+        <div class="card stack"><h2>Terminal de IA</h2>
+          <p class="muted" style="margin:0">Abre <span class="mono">icaro</span> en una carpeta. Root solo se concede desde la terminal con <span class="mono">/root</span>.</p>
+          <div class="key-row"><input class="field mono" id="termDir" /><button class="btn btn-sm" id="termOpen"><svg class="i" data-i="terminal"></svg>Abrir terminal</button></div>
+        </div>
+        <div class="card stack"><h2>Aviso de responsabilidad</h2><div id="eqAviso" class="muted"></div></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="modal" id="avisoModal"><div class="box">
+  <div class="eyebrow" style="color:#f0a199">▲ Aviso de responsabilidad</div>
+  <h3>Antes de usar Ícaro</h3>
+  <ul id="avisoList"></ul>
+  <label class="f"><span>Escribe «acepto» para continuar</span><input class="field mono" id="avisoInput" autocomplete="off" /></label>
+  <div class="btns"><button class="btn btn-rust" id="avisoOk">Aceptar</button><button class="btn" id="avisoClose" hidden>Cerrar</button></div>
+</div></div>
+
+<div class="modal" id="confirmModal"><div class="box">
+  <div class="eyebrow" style="color:#f0a199" id="confirmEyebrow">▲ Confirmar</div>
+  <h3 id="confirmTitle"></h3>
+  <div id="confirmBody"></div>
+  <div class="btns"><button class="btn btn-rust" id="confirmOk">Continuar</button><button class="btn" id="confirmNo">Cancelar</button></div>
+</div></div>
+
+<div class="modal" id="dirModal"><div class="box">
+  <div class="eyebrow">Elegir carpeta</div>
+  <div class="folder-path"><span id="dmPath">~</span><button class="btn btn-sm" id="dmUp">Subir</button></div>
+  <div class="pick" id="dmList"></div>
+  <div class="btns"><button class="btn btn-solid" id="dmOk">Usar esta carpeta</button><button class="btn" id="dmNo">Cancelar</button></div>
+</div></div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const ICONS = {
+    flask: '<path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2h12.4a1.5 1.5 0 0 0 1.3-2L14 9V3"/><path d="M7.5 14h9"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    cpu: '<rect x="6" y="6" width="12" height="12"/><rect x="9.5" y="9.5" width="5" height="5"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/>',
+    shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
+    monitor: '<rect x="3" y="4" width="18" height="12"/><path d="M8 20h8M12 16v4"/>',
+    alert: '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.01"/>',
+    play: '<path d="M7 4l13 8-13 8z"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    terminal: '<rect x="3" y="4" width="18" height="16"/><path d="M7 9l3 3-3 3M12 15h5"/>',
+  };
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const icons = (root = document) => $$('svg[data-i]', root).forEach((el) => { el.setAttribute('viewBox', '0 0 24 24'); el.classList.add('i'); el.innerHTML = ICONS[el.dataset.i] || ''; });
+  icons();
+
+  const fromHash = new URLSearchParams(location.hash.slice(1)).get('t');
+  if (fromHash) { try { sessionStorage.setItem('icaro_app_t', fromHash); } catch (e) {} history.replaceState(null, '', '/'); }
+  let TOKEN = fromHash; try { TOKEN = TOKEN || sessionStorage.getItem('icaro_app_t'); } catch (e) {}
+
+  let toastTimer;
+  function toast(msg, err) { const t = $('#toast'); t.textContent = msg; t.className = 'toast on' + (err ? ' err' : ''); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.className = 'toast', 3800); }
+  async function api(path, body) {
+    const opt = { headers: { 'X-Icaro-Token': TOKEN || '' } };
+    if (body !== undefined) { opt.method = 'POST'; opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
+    const res = await fetch(path, opt);
+    const data = await res.json().catch(() => ({ error: 'Respuesta no válida' }));
+    if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+    return data;
+  }
+  const safe = (fn) => async (...a) => { try { return await fn(...a); } catch (e) { toast(e.message, true); } };
+
+  const S = { estado: null, perfiles: {}, secretos: [], apps: [], cuentas: [], hardware: [], labId: null, labAcc: [], prof: { nombre: '', accesos: [] }, dir: '', open: null };
+  const SENS = (a) => ['red', 'github', 'ssh', 'host'].includes(a) || /^(rw|env|perfil):/.test(a);
+  const LABEL = { red: 'internet', git: 'identidad git', github: 'GitHub', ssh: 'SSH', gpu: 'GPU', pantalla: 'pantalla', sonido: 'sonido', usb: 'USB', camara: 'cámara', host: 'sin sandbox' };
+  const accLabel = (a) => {
+    if (LABEL[a]) return LABEL[a];
+    if (a.startsWith('app:')) { const f = S.apps.find((x) => x.id === a.slice(4)); return 'app · ' + (f ? f.nombre : a.slice(4)); }
+    if (a.startsWith('ro:')) return 'lee ' + a.slice(3).replace(S.estado?.casa || '~', '~');
+    if (a.startsWith('rw:')) return 'escribe ' + a.slice(3).replace(S.estado?.casa || '~', '~');
+    if (a.startsWith('env:')) return 'token ' + a.slice(4);
+    if (a.startsWith('perfil:')) return 'perfil ' + a.slice(7);
+    return a;
+  };
+
+  // NAV
+  function show(p) {
+    $$('#nav button').forEach((b) => b.classList.toggle('on', b.dataset.p === p));
+    $$('.page').forEach((s) => s.classList.toggle('on', s.id === 'p-' + p));
+    if (p === 'hist') loadHist(); if (p === 'ias') loadIas(); if (p === 'acc') loadAcc();
+  }
+  $$('#nav button').forEach((b) => b.onclick = () => show(b.dataset.p));
+
+  // AVISO
+  function avisoModal(force) {
+    $('#avisoList').innerHTML = (S.estado?.aviso_texto || []).map((l) => '<li>' + esc(l) + '</li>').join('');
+    $('#avisoClose').hidden = !S.estado?.aviso || force === 'gate';
+    $('#avisoInput').value = '';
+    $('#avisoModal').classList.add('on');
+    setTimeout(() => $('#avisoInput').focus(), 50);
+  }
+  $('#avisoOk').onclick = safe(async () => {
+    if (S.estado?.aviso) { $('#avisoModal').classList.remove('on'); return; }
+    await api('/api/aviso', { texto: $('#avisoInput').value });
+    S.estado.aviso = true; $('#avisoModal').classList.remove('on'); toast('Aviso aceptado.');
+  });
+  $('#avisoInput').onkeydown = (e) => { if (e.key === 'Enter') $('#avisoOk').click(); };
+  $('#avisoClose').onclick = () => $('#avisoModal').classList.remove('on');
+  $('#footAviso').onclick = () => avisoModal();
+
+  function confirmBox(title, html, okLabel) {
+    return new Promise((resolve) => {
+      $('#confirmTitle').textContent = title; $('#confirmBody').innerHTML = html; $('#confirmOk').textContent = okLabel || 'Continuar';
+      $('#confirmModal').classList.add('on');
+      const done = (v) => { $('#confirmModal').classList.remove('on'); resolve(v); };
+      $('#confirmOk').onclick = () => done(true); $('#confirmNo').onclick = () => done(false);
+    });
+  }
+
+  // FOLDER PICKER MODAL
+  function pickFolder(start) {
+    return new Promise((resolve) => {
+      let cur = start || '~';
+      const load = safe(async (p) => {
+        const d = await api('/api/carpetas?ruta=' + encodeURIComponent(p));
+        cur = d.ruta; $('#dmPath').textContent = d.ruta; $('#dmUp').disabled = !d.padre; $('#dmUp').dataset.p = d.padre;
+        $('#dmList').innerHTML = d.carpetas.map((n) => '<label data-n="' + esc(n) + '"><svg class="i" data-i="monitor" style="opacity:.0"></svg><span>' + esc(n) + '</span><span></span></label>').join('') || '<div class="empty">Sin subcarpetas.</div>';
+        $$('#dmList label').forEach((l) => l.onclick = () => load(cur.replace(/\/$/, '') + '/' + l.dataset.n));
+      });
+      $('#dmUp').onclick = () => load($('#dmUp').dataset.p);
+      const done = (v) => { $('#dirModal').classList.remove('on'); resolve(v); };
+      $('#dmOk').onclick = () => done(cur); $('#dmNo').onclick = () => done(null);
+      $('#dirModal').classList.add('on'); load(cur);
+    });
+  }
+
+  // LAB FORM
+  function fillLabForm() {
+    const e = S.estado, lab = e.lab;
+    const [prov, ...rest] = (lab.modelo || 'ollama:').split(':');
+    $('#labProv').innerHTML = Object.entries(e.proveedores).map(([k, v]) => '<option value="' + k + '">' + esc(v.nombre) + '</option>').join('');
+    $('#labProv').value = e.proveedores[prov] ? prov : 'url';
+    $('#labModelo').value = e.proveedores[prov] ? rest.join(':') : lab.modelo;
+    $('#labUrl').value = lab.url || '';
+    $('#labUrlWrap').hidden = $('#labProv').value !== 'url';
+    $('#labAprobar').innerHTML = Object.entries(e.aprobar).map(([k, v]) => '<option value="' + k + '">' + esc(k + ' — ' + v) + '</option>').join('');
+    $('#labAprobar').value = lab.aprobar;
+    $('#labPasos').value = lab.pasos;
+    S.labAcc = (lab.accesos || []).slice();
+    renderLabChips();
+  }
+  $('#labProv').onchange = () => { const k = $('#labProv').value; $('#labModelo').value = S.estado.proveedores[k].modelo; $('#labUrlWrap').hidden = k !== 'url'; };
+  function renderPerfilSelect() {
+    $('#labPerfil').innerHTML = '<option value="">— sin perfil —</option>' + Object.keys(S.perfiles).map((n) => '<option>' + esc(n) + '</option>').join('');
+    const cur = S.labAcc.find((a) => a.startsWith('perfil:'));
+    $('#labPerfil').value = cur ? cur.slice(7) : '';
+  }
+  $('#labPerfil').onchange = () => {
+    S.labAcc = S.labAcc.filter((a) => !a.startsWith('perfil:'));
+    if ($('#labPerfil').value) S.labAcc.push('perfil:' + $('#labPerfil').value);
+    renderLabChips();
+  };
+  const BASE_ACC = ['red', 'git', 'github', 'ssh', 'gpu', 'pantalla', 'sonido', 'usb', 'camara', 'host'];
+  function renderLabChips() {
+    const extra = S.labAcc.filter((a) => !BASE_ACC.includes(a));
+    $('#labChips').innerHTML = BASE_ACC.map((a) => '<button type="button" class="chip' + (SENS(a) ? ' sens' : '') + (S.labAcc.includes(a) ? ' on' : '') + '" data-a="' + a + '">' + esc(accLabel(a)) + '</button>').join('')
+      + extra.map((a) => '<button type="button" class="chip on' + (SENS(a) ? ' sens' : '') + '" data-a="' + esc(a) + '">' + esc(accLabel(a)) + ' <span class="x">×</span></button>').join('');
+    $$('#labChips .chip').forEach((c) => c.onclick = () => {
+      const a = c.dataset.a; S.labAcc = S.labAcc.includes(a) ? S.labAcc.filter((x) => x !== a) : S.labAcc.concat(a);
+      renderLabChips(); renderPerfilSelect();
+    });
+    const sens = S.labAcc.filter(SENS);
+    $('#labWarn').innerHTML = sens.length ? '<div class="warn err">Accesos sensibles: ' + esc(sens.map(accLabel).join(', ')) + '. La IA podrá usarlos' + ($('#labAprobar').value === 'nada' ? ' sin preguntarte' : '') + '.</div>' : '';
+  }
+  $('#labAprobar').onchange = renderLabChips;
+  $('#labDesdeBtn').onclick = async () => { const p = await pickFolder($('#labDesde').value || '~'); if (p) $('#labDesde').value = p; };
+  $('#labStart').onclick = safe(async () => {
+    if (!S.estado.aviso) return avisoModal('gate');
+    const tarea = $('#labTarea').value.trim();
+    if (!tarea) throw new Error('Escribe una tarea.');
+    const sens = S.labAcc.filter(SENS);
+    const ok = await confirmBox('¿Iniciar el laboratorio?',
+      '<div class="aviso-box"><svg class="i" data-i="alert"></svg><div><b>Tu responsabilidad</b><p>' + esc((S.estado.aviso_texto || []).slice(0, 4).join(' ')) + '</p></div></div>'
+      + '<p class="mono" style="font-size:12px">Accesos: ' + (S.labAcc.length ? esc(S.labAcc.map(accLabel).join(', ')) : 'ninguno (sandbox sin red)') + '</p>'
+      + (sens.length ? '<div class="warn err">Incluye accesos sensibles: ' + esc(sens.map(accLabel).join(', ')) + '</div>' : ''), 'Iniciar');
+    icons($('#confirmBody'));
+    if (!ok) return;
+    const prov = $('#labProv').value;
+    const r = await api('/api/lab/iniciar', { tarea, modelo: prov === 'url' ? 'url:' + $('#labModelo').value.trim() : prov + ':' + $('#labModelo').value.trim(), url: $('#labUrl').value.trim(),
+      accesos: S.labAcc, aprobar: $('#labAprobar').value, pasos: +$('#labPasos').value || 30, desde: $('#labDesde').value.trim() });
+    S.labId = r.id; S.open = null; toast('Laboratorio iniciado.'); poll();
+  });
+
+  // LIVE
+  const ICON = { listar: '≡', leer: '◇', escribir: '✎', parche: '±', ejecutar: '$', preguntar: '?', responder: '●', terminar: '✓' };
+  let lastSig = '', pollTimer;
+  function diffHtml(text) {
+    return (text || '').split('\n').map((l) => '<span class="' + (l.startsWith('+++') || l.startsWith('---') || l.startsWith('@@') ? 'h' : l.startsWith('+') ? 'a' : l.startsWith('-') ? 'd' : '') + '">' + esc(l) + '</span>').join('\n');
+  }
+  function renderLive(st) {
+    $('#labBadge').hidden = !st.en_marcha;
+    if (!st.activo) return;
+    $('#liveId').textContent = st.id + (st.tipo === 'sesion' ? ' · sesión de terminal' : '');
+    $('#liveTarea').textContent = st.tarea;
+    const sens = (st.accesos || []).filter(SENS);
+    $('#liveMeta').innerHTML = ['<span>' + esc(st.modelo.proveedor + ' · ' + st.modelo.modelo) + '</span>', '<span>' + esc(st.motor || '') + '</span>', '<span>' + (st.tokens || 0) + ' tok</span>',
+      st.latencia ? '<span>' + st.latencia + ' s</span>' : '', '<span>aprobar: ' + esc(st.aprobar) + '</span>',
+      '<span class="' + (sens.length ? 'sens' : '') + '">accesos: ' + esc((st.accesos || []).map(accLabel).join(', ') || 'ninguno') + '</span>'].join('');
+    $('#liveState').textContent = st.estado; $('#liveState').className = 'state ' + st.estado;
+    $('#liveThinking').innerHTML = st.pensando && st.en_marcha ? '<span class="thinking"><i></i>Pensando con ' + esc(st.modelo.modelo) + '…</span>' : '';
+    const p = st.pendiente;
+    if (p && st.en_marcha) {
+      if ($('#livePending').dataset.sig !== JSON.stringify(p)) {
+        $('#livePending').dataset.sig = JSON.stringify(p);
+        $('#livePending').innerHTML = p.tipo === 'aprobar'
+          ? '<div class="pending"><b>La IA pide permiso · ' + esc(p.accion) + '</b><span class="mono" style="font-size:12px">' + esc(p.detalle) + '</span><pre class="diff">' + diffHtml(p.vista) + '</pre>'
+            + '<div class="btns"><button class="btn btn-rust" data-r="s">Permitir</button><button class="btn" data-r="n">Rechazar</button><button class="btn" data-r="t">Permitir todo lo que queda</button><button class="btn btn-red" data-r="d">Detener</button></div></div>'
+          : '<div class="pending"><b>La IA pregunta</b><p style="margin:0">' + esc(p.pregunta) + '</p><textarea class="field" id="qAns"></textarea><div class="btns"><button class="btn btn-rust" data-r="s">Responder</button><button class="btn" data-r="x">Que decida la IA</button></div></div>';
+        $$('#livePending [data-r]').forEach((b) => b.onclick = safe(async () => {
+          const r = b.dataset.r;
+          await api('/api/lab/decidir', { id: st.id, respuesta: r === 'x' ? 's' : r, texto: r === 'x' ? '' : ($('#qAns')?.value || '') });
+          $('#livePending').innerHTML = ''; $('#livePending').dataset.sig = ''; poll();
+        }));
+      }
+    } else { $('#livePending').innerHTML = ''; $('#livePending').dataset.sig = ''; }
+    const sig = st.id + '|' + st.pasos.length + '|' + st.estado;
+    if (sig !== lastSig) {
+      lastSig = sig;
+      $('#liveSteps').innerHTML = st.pasos.length ? st.pasos.map((s) => '<li class="' + (s.ok ? '' : 'bad') + '"' + (s.salida ? ' data-out="1"' : '') + '><span class="n">' + String(s.n).padStart(2, '0')
+        + '</span><span class="ic">' + (ICON[s.accion] || '·') + '</span><span class="ac">' + esc(s.accion) + (s.root ? ' · root' : '') + '</span><span class="dt">' + esc(s.detalle) + '<small>' + esc(s.info || '') + (s.commit ? ' · ' + esc(s.commit) : '') + '</small></span>'
+        + (s.salida ? '<pre hidden>' + esc(s.salida) + '</pre>' : '') + '</li>').join('') : '<li class="empty">Esperando el primer paso…</li>';
+      $$('#liveSteps li[data-out]').forEach((li) => li.onclick = () => { const pre = $('pre', li); pre.hidden = !pre.hidden; });
+      $('#liveSteps').scrollTop = 1e6;
+      $('#liveSummary').innerHTML = st.resumen && st.estado !== 'trabajando' ? '<div class="warn" style="color:var(--bone);border-color:rgba(157,187,138,.45);background:rgba(157,187,138,.06);white-space:pre-wrap">' + esc(st.resumen) + '</div>'
+        : st.error ? '<div class="warn err">' + esc(st.error) + '</div>' : '';
+      renderActions(st);
+      renderFiles(st);
+    }
+  }
+  function renderActions(st) {
+    const lab = st.tipo !== 'sesion';
+    $('#liveActions').innerHTML = (st.en_marcha ? '<button class="btn btn-red btn-sm" data-a="stop">Detener</button>' : '')
+      + (!st.en_marcha && lab ? '<input class="field" id="contMsg" placeholder="Indicación para continuar (opcional)" style="flex:1;min-width:220px;height:30px"/><button class="btn btn-sm" data-a="cont">Continuar</button>' : '')
+      + (!st.en_marcha && lab && st.pasos.some((p) => p.commit) ? '<button class="btn btn-sm" data-a="undo">Deshacer hasta…</button>' : '')
+      + (!st.en_marcha && lab && st.desde ? '<button class="btn btn-sm btn-solid" data-a="apply">Copiar a tu carpeta</button>' : '')
+      + '<button class="btn btn-sm" data-a="open">Abrir carpeta</button>';
+    const act = {
+      stop: () => api('/api/lab/detener', {}),
+      cont: async () => { await api('/api/lab/continuar', { id: st.id, mensaje: $('#contMsg').value }); toast('Continuando.'); },
+      undo: async () => {
+        const opts = st.pasos.filter((p) => p.commit).map((p) => '<option value="' + p.n + '">Paso ' + p.n + ' · ' + esc(p.accion + ' ' + p.detalle).slice(0, 60) + '</option>').join('');
+        if (!await confirmBox('Volver a un paso', '<p class="muted">Los archivos del laboratorio vuelven a como estaban tras ese paso; los posteriores se descartan.</p><select class="field" id="undoSel"><option value="0">Inicio</option>' + opts + '</select>', 'Deshacer')) return;
+        await api('/api/lab/deshacer', { id: st.id, paso: +$('#undoSel').value }); lastSig = ''; toast('Hecho.');
+      },
+      apply: async () => {
+        const d = await api('/api/lab/diferencias?id=' + encodeURIComponent(st.id));
+        if (!d.archivos.length) return toast('Sin diferencias con ' + d.destino);
+        if (!await confirmBox('Copiar ' + d.archivos.length + ' archivo(s) a ' + d.destino,
+          '<div class="warn err">Revisa los cambios: es tu responsabilidad. Se hace un respaldo de lo que se sobrescribe.</div><pre class="diff">' + diffHtml(d.diff) + '</pre>', 'Copiar')) return;
+        const r = await api('/api/lab/aplicar', { id: st.id }); toast('Copiados. Respaldo: ' + (r.respaldo || '—'));
+      },
+      open: () => api('/api/abrir', { id: st.id }),
+    };
+    $$('#liveActions [data-a]').forEach((b) => b.onclick = safe(async () => { await act[b.dataset.a](); poll(); }));
+  }
+  function renderFiles(st) {
+    const list = st.archivos || [];
+    $('#liveFiles').innerHTML = list.map((f) => '<button data-p="' + esc(f.path) + '" class="' + (S.open === f.path ? 'on' : '') + '">' + esc(f.path) + '</button>').join('') || '<div class="empty">Sin archivos.</div>';
+    $$('#liveFiles button').forEach((b) => b.onclick = () => openFile(st.id, b.dataset.p));
+    if (S.open && list.some((f) => f.path === S.open)) openFile(st.id, S.open, true);
+  }
+  const openFile = safe(async (id, path, quiet) => {
+    const f = await api('/api/lab/archivo?id=' + encodeURIComponent(id) + '&ruta=' + encodeURIComponent(path));
+    S.open = path; $$('#liveFiles button').forEach((b) => b.classList.toggle('on', b.dataset.p === path));
+    $('#viewName').textContent = path;
+    $('#viewBtns').innerHTML = /\.html?$/i.test(path) ? '<button class="btn btn-sm" id="prevBtn">Vista previa</button>' : '';
+    if (!quiet || !$('#viewBody iframe')) $('#viewBody').innerHTML = '<pre>' + esc(f.contenido) + '</pre>';
+    if ($('#prevBtn')) $('#prevBtn').onclick = safe(async () => {
+      let html = f.contenido; const dir = path.includes('/') ? path.replace(/[^/]+$/, '') : '';
+      for (const m of [...html.matchAll(/<link[^>]+href=["']([^"':]+\.css)["'][^>]*>/gi)]) { try { const c = await api('/api/lab/archivo?id=' + encodeURIComponent(id) + '&ruta=' + encodeURIComponent(dir + m[1])); html = html.replace(m[0], '<style>' + c.contenido + '</style>'); } catch (e) {} }
+      for (const m of [...html.matchAll(/<script[^>]+src=["']([^"':]+\.js)["'][^>]*><\/script>/gi)]) { try { const c = await api('/api/lab/archivo?id=' + encodeURIComponent(id) + '&ruta=' + encodeURIComponent(dir + m[1])); html = html.replace(m[0], '<script>' + c.contenido.replace(/<\/script/gi, '<\\/script') + '<\/script>'); } catch (e) {} }
+      const fr = document.createElement('iframe'); fr.setAttribute('sandbox', 'allow-scripts'); fr.srcdoc = html; $('#viewBody').innerHTML = ''; $('#viewBody').append(fr);
+    });
+  });
+  async function poll() {
+    clearTimeout(pollTimer);
+    try {
+      const st = await api('/api/lab/estado' + (S.labId ? '?id=' + encodeURIComponent(S.labId) : ''));
+      if (st.activo && !S.labId) S.labId = st.id;
+      renderLive(st);
+      pollTimer = setTimeout(poll, st.en_marcha ? 1000 : 4000);
+    } catch (e) { pollTimer = setTimeout(poll, 4000); }
+  }
+
+  // HISTORIAL
+  const loadHist = safe(async () => {
+    const d = await api('/api/lab/lista');
+    $('#histBody').innerHTML = d.labs.map((l) => '<tr><td>' + esc(new Date(l.inicio * 1000).toLocaleString()) + '</td><td><span class="tag">' + esc(l.tipo) + '</span></td><td>' + esc(l.tarea)
+      + '</td><td><span class="tag ' + (l.estado === 'terminado' ? 'ok' : l.estado === 'error' ? 'bad' : '') + '">' + esc(l.estado) + '</span></td><td>' + l.pasos + '</td><td><button class="btn btn-sm" data-id="' + esc(l.id) + '">Abrir</button></td></tr>').join('')
+      || '<tr><td colspan="6" class="empty">Todavía no hay laboratorios ni sesiones.</td></tr>';
+    $$('#histBody [data-id]').forEach((b) => b.onclick = () => { S.labId = b.dataset.id; S.open = null; lastSig = ''; show('lab'); poll(); });
+  });
+  $('#histReload').onclick = loadHist;
+
+  // IAS
+  const loadIas = safe(async () => {
+    $('#iasKeyring').textContent = S.estado.llavero ? 'Las claves se guardan en el llavero del sistema (Secret Service). Nunca se muestran a las IAs.' : 'Sin llavero del sistema (secret-tool): las claves se guardan en ~/.config/icaro/claves.json con permisos 600.';
+    $('#iasBody').innerHTML = '<tr><td colspan="7" class="empty">Consultando…</td></tr>';
+    const d = await api('/api/ias');
+    $('#iasBody').innerHTML = d.ias.map((r) => {
+      const lim = r.limite_dia, used = r.hoy.n, pct = lim ? Math.min(100, used / lim * 100) : 0;
+      return '<tr><td><b>' + esc(r.nombre) + '</b><div class="muted" style="font-size:10.5px">' + esc(r.url) + '</div></td><td><input class="field" style="height:30px;font-size:12px" data-m="' + r.proveedor + '" value="' + esc(r.modelo) + '"/></td>'
+        + '<td>' + (r.local ? '<span class="tag no">local</span>' : '<span class="tag ' + (r.clave ? 'ok' : 'bad') + '">' + esc(r.clave || 'falta') + '</span>') + '</td>'
+        + '<td>' + used + (lim ? ' / ' + lim + '<span class="meter"><i style="width:' + pct + '%"></i></span>' : '') + '<div class="muted" style="font-size:10.5px">' + r.hoy.tok + ' tok</div></td>'
+        + '<td>' + (r.local ? '<span class="tag ' + (r.estado === 'activo' ? 'ok' : 'no') + '">' + esc(r.estado) + (r.modelos.length ? ' · ' + r.modelos.length : '') + '</span>' : '') + '</td>'
+        + '<td>' + (r.local ? '' : '<div class="key-row"><input class="field" type="password" autocomplete="off" data-k="' + r.proveedor + '" placeholder="pegar clave"/><button class="btn btn-sm" data-s="' + r.proveedor + '">Guardar</button>'
+          + (r.clave && r.clave !== 'entorno' ? '<button class="btn btn-sm btn-red" data-d="' + r.proveedor + '">Borrar</button>' : '') + '</div>') + '</td>'
+        + '<td><button class="btn btn-sm" data-t="' + r.proveedor + '">Probar</button></td></tr>';
+    }).join('');
+    $$('#iasBody [data-s]').forEach((b) => b.onclick = safe(async () => { const p = b.dataset.s; const r = await api('/api/clave', { proveedor: p, clave: $('[data-k="' + p + '"]').value }); toast('Clave guardada en: ' + r.donde); loadIas(); }));
+    $$('#iasBody [data-d]').forEach((b) => b.onclick = safe(async () => { await api('/api/clave', { proveedor: b.dataset.d, borrar: true }); toast('Clave borrada.'); loadIas(); }));
+    $$('#iasBody [data-t]').forEach((b) => b.onclick = safe(async () => {
+      const p = b.dataset.t; b.disabled = true; b.textContent = '…';
+      try { const r = await api('/api/ia/probar', { modelo: p + ':' + $('[data-m="' + p + '"]').value }); toast(r.modelo + ' respondió «' + r.respuesta.slice(0, 40) + '» en ' + r.latencia + ' s'); }
+      finally { b.disabled = false; b.textContent = 'Probar'; }
+    }));
+  });
+  $('#iasReload').onclick = loadIas;
+
+  // ACCESOS
+  let accLoaded = false;
+  const loadAcc = safe(async () => {
+    const [pf, ap, cu] = await Promise.all([api('/api/perfiles'), accLoaded ? { apps: S.apps } : api('/api/apps'), api('/api/cuentas')]);
+    S.perfiles = pf.perfiles; S.secretos = pf.secretos; S.apps = ap.apps; S.cuentas = cu.cuentas; S.hardware = cu.hardware; accLoaded = true;
+    renderProfiles(); renderApps(); renderCuentas(); renderTokens(); renderHw(); renderPerfilSelect();
+    if (!S.dir) loadDir('~');
+  });
+  function renderProfiles() {
+    const names = Object.keys(S.perfiles);
+    $('#profList').innerHTML = names.map((n) => '<div class="profile' + (S.prof.nombre === n ? ' on' : '') + '" data-n="' + esc(n) + '"><div><b>' + esc(n) + '</b><small>' + esc(S.perfiles[n].accesos.map(accLabel).join(' · ') || 'sin accesos') + '</small></div>'
+      + (S.perfiles[n].accesos.some(SENS) ? '<span class="tag bad">sensible</span>' : '') + '</div>').join('') || '<div class="empty">Crea perfiles para reutilizar accesos en el laboratorio y en la terminal (/permitir perfil:NOMBRE).</div>';
+    $$('#profList .profile').forEach((el) => el.onclick = () => editProfile(el.dataset.n));
+  }
+  function editProfile(name) {
+    const p = S.perfiles[name] || { accesos: [], nota: '' };
+    S.prof = { nombre: name || '', accesos: p.accesos.slice() };
+    $('#profName').value = name || ''; $('#profNota').value = p.nota || '';
+    renderProfiles(); renderProfChips(); renderApps(); renderCuentas(); renderTokens(); renderHw();
+  }
+  function toggleAcc(a, on) {
+    const has = S.prof.accesos.includes(a);
+    if (on === undefined) on = !has;
+    S.prof.accesos = on ? (has ? S.prof.accesos : S.prof.accesos.concat(a)) : S.prof.accesos.filter((x) => x !== a);
+    renderProfChips();
+  }
+  function renderProfChips() {
+    $('#profChips').innerHTML = S.prof.accesos.map((a) => '<button type="button" class="chip on' + (SENS(a) ? ' sens' : '') + '" data-a="' + esc(a) + '">' + esc(accLabel(a)) + ' <span class="x">×</span></button>').join('')
+      + ['red', 'host'].filter((a) => !S.prof.accesos.includes(a)).map((a) => '<button type="button" class="chip ghost sens" data-a="' + a + '">+ ' + esc(accLabel(a)) + '</button>').join('');
+    $$('#profChips .chip').forEach((c) => c.onclick = () => { toggleAcc(c.dataset.a); renderApps(); renderCuentas(); renderTokens(); renderHw(); });
+    const sens = S.prof.accesos.filter(SENS);
+    $('#profWarn').innerHTML = sens.length ? '<div class="warn err">Sensibles: ' + esc(sens.map(accLabel).join(', ')) + (S.prof.accesos.includes('host') ? '. «Sin sandbox» da a la IA acceso completo a tu usuario.' : '') + '</div>' : '';
+  }
+  function pickRows(el, rows) {
+    el.innerHTML = rows.map((r) => '<label><input type="checkbox" data-a="' + esc(r.a) + '"' + (S.prof.accesos.includes(r.a) ? ' checked' : '') + (r.dis ? ' disabled' : '') + '/><div><span>' + esc(r.t) + '</span><small>' + esc(r.s || '') + '</small></div>' + (r.tag || '') + '</label>').join('') || '<div class="empty">Nada que mostrar.</div>';
+    $$('input', el).forEach((i) => i.onchange = () => toggleAcc(i.dataset.a, i.checked));
+  }
+  function renderApps() {
+    const q = $('#appSearch').value.toLowerCase();
+    pickRows($('#appList'), S.apps.filter((a) => !q || (a.nombre + a.id).toLowerCase().includes(q)).slice(0, 200).map((a) => ({ a: 'app:' + a.id, t: a.nombre, s: a.exec, tag: a.flatpak ? '<span class="tag">flatpak</span>' : '' })));
+  }
+  $('#appSearch').oninput = renderApps;
+  function renderCuentas() {
+    pickRows($('#accList'), S.cuentas.map((c) => ({ a: c.id, t: c.nombre, s: c.detalle, dis: !c.ok && !S.prof.accesos.includes(c.id), tag: '<span class="tag ' + (c.ok ? 'ok' : 'no') + '">' + (c.ok ? 'disponible' : 'no disponible') + '</span>' })));
+  }
+  function renderTokens() {
+    pickRows($('#tokList'), S.secretos.map((s) => ({ a: 'env:' + s.nombre, t: s.nombre, s: 'guardado en: ' + s.donde, tag: '<button class="btn btn-sm btn-red" data-del="' + esc(s.nombre) + '">Borrar</button>' })));
+    $$('#tokList [data-del]').forEach((b) => b.onclick = safe(async (e) => { e.preventDefault(); await api('/api/secreto', { nombre: b.dataset.del, borrar: true }); toggleAcc('env:' + b.dataset.del, false); toast('Token borrado.'); loadAcc(); }));
+  }
+  $('#tokSave').onclick = safe(async () => {
+    const nombre = $('#tokName').value.trim();
+    const r = await api('/api/secreto', { nombre, valor: $('#tokVal').value });
+    $('#tokVal').value = ''; $('#tokName').value = ''; toggleAcc('env:' + nombre, true); toast('Token guardado en: ' + r.donde); loadAcc();
+  });
+  function renderHw() { pickRows($('#hwList'), S.hardware.map((h) => ({ a: h.id, t: h.nombre, s: h.detalle, tag: '<span class="tag ' + (h.ok ? 'ok' : 'no') + '">' + (h.ok ? 'detectado' : 'no detectado') + '</span>' }))); }
+  const loadDir = safe(async (p) => {
+    const d = await api('/api/carpetas?ruta=' + encodeURIComponent(p));
+    S.dir = d.ruta; $('#dirPath').textContent = d.ruta; $('#dirUp').disabled = !d.padre; $('#dirUp').dataset.p = d.padre;
+    const granted = S.prof.accesos.filter((a) => /^r[ow]:/.test(a));
+    $('#dirList').innerHTML = granted.map((a) => '<label><span></span><div><span>' + esc(a.slice(3)) + '</span><small>' + (a.startsWith('rw:') ? 'lectura y escritura' : 'solo lectura') + '</small></div><button class="btn btn-sm" data-rm="' + esc(a) + '">Quitar</button></label>').join('')
+      + d.carpetas.map((n) => '<label data-n="' + esc(n) + '"><span>▸</span><div><span>' + esc(n) + '</span></div><span></span></label>').join('');
+    $$('#dirList [data-n]').forEach((l) => l.onclick = () => loadDir(S.dir.replace(/\/$/, '') + '/' + l.dataset.n));
+    $$('#dirList [data-rm]').forEach((b) => b.onclick = (e) => { e.preventDefault(); toggleAcc(b.dataset.rm, false); loadDir(S.dir); });
+  });
+  $('#dirUp').onclick = () => loadDir($('#dirUp').dataset.p);
+  $('#dirRo').onclick = () => { toggleAcc('ro:' + S.dir, true); loadDir(S.dir); };
+  $('#dirRw').onclick = () => { toggleAcc('rw:' + S.dir, true); loadDir(S.dir); };
+  $$('#accTabs button').forEach((b) => b.onclick = () => {
+    $$('#accTabs button').forEach((x) => x.classList.toggle('on', x === b));
+    $$('[data-tp]').forEach((p) => p.hidden = p.dataset.tp !== b.dataset.t);
+    if (b.dataset.t === 'dirs') loadDir(S.dir || '~');
+  });
+  $('#profNew').onclick = () => editProfile('');
+  $('#profSave').onclick = safe(async () => {
+    if (!S.estado.aviso) return avisoModal('gate');
+    const nombre = $('#profName').value.trim();
+    const sens = S.prof.accesos.filter(SENS);
+    if (sens.length && !await confirmBox('Perfil con accesos sensibles', '<p>' + esc(sens.map(accLabel).join(', ')) + '</p><div class="warn err">Cualquier tarea que use este perfil podrá usar estos accesos. Es tu responsabilidad.</div>', 'Guardar')) return;
+    const r = await api('/api/perfil', { nombre, accesos: S.prof.accesos, nota: $('#profNota').value });
+    S.perfiles = r.perfiles; S.prof.nombre = nombre; renderProfiles(); renderPerfilSelect(); toast('Perfil guardado.');
+  });
+  $('#profDel').onclick = safe(async () => {
+    const n = $('#profName').value.trim(); if (!S.perfiles[n]) return;
+    if (!await confirmBox('Borrar el perfil «' + n + '»', '<p class="muted">Los tokens guardados no se borran.</p>', 'Borrar')) return;
+    const r = await api('/api/perfil', { nombre: n, borrar: true }); S.perfiles = r.perfiles; editProfile(''); renderPerfilSelect();
+  });
+
+  // EQUIPO
+  function renderEquipo() {
+    const e = S.estado;
+    $('#eqTitle').innerHTML = esc(e.usuario) + '<em>@</em>' + esc(e.equipo);
+    $('#eqInfo').innerHTML = e.sistema.map(([k, v]) => '<dt>' + esc(k) + '</dt><dd>' + esc(v) + '</dd>').join('')
+      + '<dt>SANDBOX</dt><dd>' + esc(e.motor) + (e.motor_ok ? '' : ' (no instalado)') + '</dd><dt>PUENTE</dt><dd>' + (e.puente ? 'servicio activo' : 'no activo como servicio') + '</dd><dt>LLAVERO</dt><dd>' + (e.llavero ? 'Secret Service' : 'archivo privado') + '</dd>'
+      + '<dt>ROOT</dt><dd>solo en la terminal: /root</dd><dt>VERSIÓN</dt><dd>' + esc(e.version) + '</dd>';
+    $('#eqAviso').innerHTML = e.aviso_texto.map((l) => esc(l)).join('<br>');
+    $('#termDir').value = e.casa;
+    $('#verLabel').textContent = 'app · v' + e.version;
+    $('#footMotor').textContent = 'sandbox ' + e.motor; $('#dotMotor').classList.toggle('on', e.motor_ok);
+    $('#footPuente').textContent = e.puente ? 'puente activo' : 'puente inactivo'; $('#dotPuente').classList.toggle('on', e.puente);
+  }
+  $('#termOpen').onclick = safe(async () => { const r = await api('/api/terminal', { ruta: $('#termDir').value }); toast('Terminal abierta (' + r.terminal + ').'); });
+
+  // INIT
+  (async () => {
+    try {
+      S.estado = await api('/api/estado');
+    } catch (e) {
+      document.body.innerHTML = '<div style="padding:40px;font:14px var(--mono);color:#f0a199">' + esc(e.message) + '</div>';
+      return;
+    }
+    renderEquipo(); fillLabForm();
+    api('/api/perfiles').then((pf) => { S.perfiles = pf.perfiles; S.secretos = pf.secretos; renderPerfilSelect(); }).catch(() => {});
+    if (!S.estado.aviso) avisoModal('gate');
+    poll();
+    setInterval(() => api('/api/ping').catch(() => {}), 10000); api('/api/ping').catch(() => {});
+  })();
+})();
+</script>
+</body>
+</html>
