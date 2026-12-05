@@ -777,6 +777,8 @@ def make_handler(cfg):
                     return self.reply(400, {"error": str(exc)})
             if self.path == "/lab/estado":
                 return self.reply(200, lab_public(lab_load()))
+            if self.path == "/ia/cuentas":
+                return self.reply(200, {"cuentas": accounts_ai_info()})
             if self.path.startswith("/lab/archivo?"):
                 query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
                 try:
@@ -795,6 +797,21 @@ def make_handler(cfg):
                 return
             try:
                 body = self.read_json()
+                if self.path == "/ia/chat":
+                    prov = str(body.get("proveedor") or "")
+                    if prov not in CUENTAS:
+                        return self.reply(400, {"error": "Proveedor de cuenta desconocido."})
+                    system, user = str(body.get("system") or ""), str(body.get("user") or "")
+                    if not user or len(system) + len(user) > 600000:
+                        return self.reply(400, {"error": "Mensaje vacío o demasiado largo."})
+                    model = lab_model(prov + ":" + re.sub(r"[^\w.:/@-]", "", str(body.get("modelo") or ""))[:80])
+                    messages = ([{"role": "system", "content": system}] if system else []) + [{"role": "user", "content": user}]
+                    try:
+                        with CLI_SLOTS:
+                            text, tokens, latency = cli_chat(model, messages, agente=False)
+                    except AccountLimit as exc:
+                        return self.reply(429, {"error": str(exc)})
+                    return self.reply(200, {"texto": text, "tokens": tokens, "latencia": round(latency, 2)})
                 if self.path == "/project/read":
                     if not cfg["copy_repo"]:
                         return self.reply(403, {"error": "El permiso 'r' (copiar repositorio) está desactivado."})
@@ -1209,6 +1226,13 @@ CUENTAS = {
 }
 
 
+class AccountLimit(RuntimeError):
+    pass
+
+
+CLI_SLOTS = threading.BoundedSemaphore(3)
+
+
 def cli_path(binary):
     found = shutil.which(binary)
     if found:
@@ -1263,7 +1287,7 @@ def provider_label(provider):
     return LAB_PROVIDERS.get(provider, (provider,))[0]
 
 
-def render_transcript(messages, limit=0):
+def render_transcript(messages, limit=0, agente=True):
     parts = []
     for m in messages:
         if m["role"] == "system":
@@ -1272,8 +1296,12 @@ def render_transcript(messages, limit=0):
             parts.append("=== PERSONA / RESULTADOS DE ÍCARO ===\n" + m["content"])
         else:
             parts.append("=== TU RESPUESTA ANTERIOR ===\n" + m["content"])
-    parts.append("=== AHORA ===\nResponde SOLO con el siguiente objeto JSON de acción. No uses tus propias herramientas "
-                 "(no leas ni escribas archivos, no ejecutes comandos): Ícaro ejecuta las acciones y te devuelve el resultado.")
+    if agente:
+        parts.append("=== AHORA ===\nResponde SOLO con el siguiente objeto JSON de acción. No uses tus propias herramientas "
+                     "(no leas ni escribas archivos, no ejecutes comandos): Ícaro ejecuta las acciones y te devuelve el resultado.")
+    else:
+        parts.append("=== AHORA ===\nResponde directamente siguiendo las instrucciones anteriores, solo con el resultado pedido. "
+                     "No uses tus propias herramientas (no leas ni escribas archivos, no ejecutes comandos).")
     text = "\n\n".join(parts)
     if limit and len(text) > limit:
         head = parts[0][: limit // 3]
@@ -1314,7 +1342,7 @@ def run_in_pty(argv, cwd, timeout):
     return proc.returncode, ANSI_RE.sub("", b"".join(chunks).decode("utf-8", errors="replace"))
 
 
-def cli_chat(model, messages):
+def cli_chat(model, messages, agente=True):
     prov = model["proveedor"]
     info = CUENTAS[prov]
     exe = cli_path(info["bin"])
@@ -1328,12 +1356,12 @@ def cli_chat(model, messages):
         if prov == "cuenta-chatgpt":
             out = os.path.join(work, "respuesta.txt")
             argv = [exe, "exec", "--skip-git-repo-check", "--sandbox", "read-only", "--ephemeral", "--color", "never", "-o", out] + (["-m", name] if name else []) + ["-"]
-            proc = subprocess.run(argv, input=render_transcript(messages), cwd=work, capture_output=True, text=True, timeout=900)
+            proc = subprocess.run(argv, input=render_transcript(messages, 0, agente), cwd=work, capture_output=True, text=True, timeout=900)
             text = _read(out).strip() if os.path.isfile(out) else proc.stdout.strip()
             code, err = proc.returncode, proc.stderr
         elif prov == "cuenta-claude":
             argv = [exe, "-p", "--output-format", "json", "--tools", ""] + (["--model", name] if name else [])
-            proc = subprocess.run(argv, input=render_transcript(messages), cwd=work, capture_output=True, text=True, timeout=900)
+            proc = subprocess.run(argv, input=render_transcript(messages, 0, agente), cwd=work, capture_output=True, text=True, timeout=900)
             code, err, text = proc.returncode, proc.stderr, ""
             try:
                 data = json.loads(proc.stdout)
@@ -1345,11 +1373,11 @@ def cli_chat(model, messages):
             except ValueError:
                 text = proc.stdout.strip()
         elif prov == "cuenta-copilot":
-            argv = [exe, "-p", render_transcript(messages, 100000), "-s", "--no-ask-user"] + (["--model", name] if name else [])
+            argv = [exe, "-p", render_transcript(messages, 100000, agente), "-s", "--no-ask-user"] + (["--model", name] if name else [])
             proc = subprocess.run(argv, cwd=work, capture_output=True, text=True, timeout=900, stdin=subprocess.DEVNULL)
             code, err, text = proc.returncode, proc.stderr, proc.stdout.strip()
         else:
-            argv = [exe, "-p", render_transcript(messages, 100000), "--print-timeout", "14m"] + (["--model", name] if name else [])
+            argv = [exe, "-p", render_transcript(messages, 100000, agente), "--print-timeout", "14m"] + (["--model", name] if name else [])
             code, text = run_in_pty(argv, work, 900)
             err, text = (text, "") if code else ("", text.strip())
     except subprocess.TimeoutExpired:
@@ -1363,7 +1391,7 @@ def cli_chat(model, messages):
         if any(k in low for k in ("login", "log in", "logged", "auth", "credential", "sign in", "unauthor", "401")):
             raise RuntimeError("%s: no has iniciado sesión o la sesión caducó. Entra con:  %s   (%s)" % (info["nombre"], login, detail))
         if any(k in low for k in ("limit", "quota", "429", "usage")):
-            raise RuntimeError("%s: has alcanzado el límite de uso de tu plan. %s" % (info["nombre"], detail))
+            raise AccountLimit("%s: has alcanzado el límite de uso de tu plan. %s" % (info["nombre"], detail))
         raise RuntimeError("%s falló (código %s): %s" % (info["herramienta"], code, detail or "sin respuesta"))
     usage_note(prov, tokens)
     return text, tokens, time.time() - started

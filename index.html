@@ -1091,6 +1091,13 @@
       bestFor: 'Inferencia muy rápida en capa gratuita', why: 'Límites por modelo (peticiones y tokens por minuto y día); conviene rotarlo con otros agentes.' },
   };
 
+  const CUENTAS = {
+    'cuenta-chatgpt': { name: 'ChatGPT', tool: 'Codex CLI', color: '#12b981', glyph: 'chatgpt', ideal: 'ui', plan: 'ChatGPT Plus, Pro, Business, Edu o Enterprise', cmd: 'chatgpt' },
+    'cuenta-claude': { name: 'Claude', tool: 'Claude Code', color: '#f2a516', glyph: 'claude', ideal: 'docs', plan: 'Claude Pro o Max', cmd: 'claude' },
+    'cuenta-google': { name: 'Google', tool: 'Antigravity CLI', color: '#2f6bff', glyph: 'gemini', ideal: 'architecture', plan: 'Cuenta de Google (gratuita en vista previa) o AI Pro/Ultra', cmd: 'google' },
+    'cuenta-copilot': { name: 'GitHub Copilot', tool: 'GitHub Copilot CLI', color: '#8b949e', glyph: 'plug', ideal: 'logic', plan: 'Copilot Free (cuota pequeña), Pro o Pro+', cmd: 'copilot' },
+  };
+
   const LOCAL_PRESETS = {
     ollama: { name: 'Ollama', runtime: 'openai', baseUrl: 'http://localhost:11434/v1', glyph: 'ollama', color: '#0ea5c6', example: 'qwen2.5-coder:7b' },
     lmstudio: { name: 'LM Studio', runtime: 'openai', baseUrl: 'http://localhost:1234/v1', glyph: 'lmstudio', color: '#e0379a' },
@@ -1227,7 +1234,7 @@
     backupStamp: '',
   };
   const agentList = () => Object.values(state.agents);
-  const isReal = (a) => !!a && state.settings.liveMode && (a.kind === 'local' || !!a.apiKey);
+  const isReal = (a) => !!a && state.settings.liveMode && (a.kind === 'local' || a.kind === 'cuenta' || !!a.apiKey);
   const capOf = (a) => (!a ? 0 : a.unlimited ? Infinity : isReal(a) ? (a.exhausted ? 0 : 1e6) : a.tokensLeft);
   const hasCapacity = (a) => !!a && (isReal(a) ? !a.exhausted && Rate.wait(a) !== Infinity : (a.unlimited || a.tokensLeft >= 300));
 
@@ -1349,7 +1356,8 @@
       const keys = SS.get(K_KEYS) || {};
       (main.agents || []).forEach((a) => {
         if (a.kind === 'cloud' && !PROVIDERS[a.pid]) return;
-        const g = a.kind === 'cloud' ? PROVIDERS[a.pid].glyph : (LOCAL_PRESETS[a.preset]?.glyph || 'plug');
+        if (a.kind === 'cuenta' && !CUENTAS[a.pid]) return;
+        const g = a.kind === 'cloud' ? PROVIDERS[a.pid].glyph : a.kind === 'cuenta' ? CUENTAS[a.pid].glyph : (LOCAL_PRESETS[a.preset]?.glyph || 'plug');
         const p = a.kind === 'cloud' ? PROVIDERS[a.pid] : {};
         const agent = { rpm: p.rpm || 0, rpd: p.rpd || 0, tpm: p.tpm || 0, ...a, glyph: g, apiKey: a.apiKey || keys[a.id] || '', extraKeys: a.extraKeys || keys[a.id + '#extra'] || [], status: 'idle', statusText: '' };
         if (agent.unlimited) { agent.tokensLeft = Infinity; agent.maxTokens = Infinity; }
@@ -1376,6 +1384,11 @@
     const p = LOCAL_PRESETS[preset] || LOCAL_PRESETS.custom;
     return { id: 'local-' + uid(), kind: 'local', preset, runtime: p.runtime, name: p.name, provider: p.runtime === 'webllm' ? 'WebGPU' : 'Local · ' + p.name,
       color: p.color, glyph: p.glyph, skills: ['logic', 'docs', 'ui'], model: p.defaultModel || '', apiKey: '', extraKeys: [], rpm: 0, rpd: 0, tpm: 0, baseUrl: p.baseUrl,
+      maxTokens: Infinity, tokensLeft: Infinity, used: 0, exhausted: false, unlimited: true, status: 'idle', statusText: '' };
+  }
+  function newAccountAgent(pid) {
+    const c = CUENTAS[pid];
+    return { id: pid, kind: 'cuenta', pid, name: c.name, provider: 'Tu cuenta · ' + c.tool, color: c.color, glyph: c.glyph, skills: [c.ideal], model: '', apiKey: '', extraKeys: [], rpm: 0, rpd: 0, tpm: 0,
       maxTokens: Infinity, tokensLeft: Infinity, used: 0, exhausted: false, unlimited: true, status: 'idle', statusText: '' };
   }
   function removeAgent(id) {
@@ -1674,8 +1687,25 @@
       return { text, usage };
     } finally { signal?.removeEventListener('abort', stop); }
   }
+  async function accountChat(a, { system, user }, { signal, onText } = {}) {
+    if (!state.bridge.info) throw new Error('Para usar tu cuenta conecta el puente de Linux (Hardware y Linux → Puente local): la sesión vive en la herramienta oficial de tu equipo.');
+    let res;
+    try {
+      res = await fetch(BRIDGE_URL + '/ia/chat', { method: 'POST', signal, headers: { 'X-Icaro-Token': state.bridge.token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ proveedor: a.pid, modelo: a.model || '', system, user }) });
+    } catch (e) {
+      if (e?.name === 'AbortError') throw e;
+      throw new Error(`Sin respuesta del puente en ${BRIDGE_URL}. ¿Sigue abierto icaro?`);
+    }
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 429) throw new HttpError(429, data.error || 'Límite de uso de tu plan.', '');
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    onText?.(data.texto || '');
+    return { text: data.texto || '', usage: data.tokens || 0 };
+  }
   async function callAgent(a, prompt, opts) {
     const { system, user } = prompt;
+    if (a.kind === 'cuenta') return accountChat(a, prompt, opts);
     if (a.kind === 'local') {
       if (a.runtime === 'webllm') return webllmChat(a, prompt, opts);
       if (!a.model) throw new Error('Modelo no especificado.');
@@ -1721,6 +1751,13 @@
       let t; const timeout = new Promise((_, rej) => { t = setTimeout(() => rej(new Error('Tiempo de espera agotado.')), ms); });
       try { return await Promise.race([p, timeout]); } finally { clearTimeout(t); }
     };
+    if (a.kind === 'cuenta') {
+      if (!state.bridge.info) throw new Error('Conecta primero el puente de Linux (Hardware y Linux → Puente local).');
+      const st = ((await bridgeFetch('/ia/cuentas')).cuentas || []).find((c) => c.proveedor === a.pid);
+      if (st && !st.instalado) throw new Error(`${CUENTAS[a.pid].tool} no está instalado en tu equipo. En tu terminal: icaro  y luego  /entrar ${CUENTAS[a.pid].cmd}`);
+      const r = await accountChat(a, { system: 'Responde solo: ok', user: 'Responde solo: ok' });
+      return { models: [], msg: `Sesión correcta (${CUENTAS[a.pid].tool}). Respondió: «${r.text.trim().slice(0, 40)}».` };
+    }
     if (a.kind === 'local' && a.runtime === 'webllm') {
       await getWebLLM(a.model, (r) => setSheetOut(`Cargando ${a.model}: ${Math.round((r.progress || 0) * 100)}%`, 'run'));
       return { models: [a.model], msg: 'Modelo cargado en WebGPU.' };
@@ -2948,10 +2985,10 @@ echo "== Listo: \${#FILES[@]} archivo(s) copiados. Respaldo de lo reemplazado: $
     else if (!hasCapacity(a)) { dot = 'exhausted'; cls = 'exhausted'; }
     else if (Rate.wait(a) > 0) dot = 'exhausted';
     else if (!real) dot = 'idle';
-    const mode = a.kind === 'local' ? (a.runtime === 'webllm' ? 'WebGPU' : (a.model || 'sin modelo')) : (a.apiKey ? a.model : 'Demo');
+    const mode = a.kind === 'local' ? (a.runtime === 'webllm' ? 'WebGPU' : (a.model || 'sin modelo')) : a.kind === 'cuenta' ? (state.bridge.info ? 'vía puente' : 'sin puente') : (a.apiKey ? a.model : 'Demo');
     let quota = '', pct = 100;
     if (a.unlimited) {
-      quota = '∞ local';
+      quota = a.kind === 'cuenta' ? 'Límites de tu plan' : '∞ local';
       if (real) { const w = Rate.wait(a); if (w > 0) quota = w === Infinity ? 'Límite diario' : `Enfriando ${Math.ceil(w / 1000)} s`; }
     } else if (real) {
       const w = Rate.wait(a), u = Rate.usage(a), n = u.reduce((x, k) => x + k.n, 0), cap = a.rpd * u.length;
@@ -2964,7 +3001,7 @@ echo "== Listo: \${#FILES[@]} archivo(s) copiados. Respaldo de lo reemplazado: $
     }
     const note = a.statusText ? `<span class="tile-meta" style="color:${a.status === 'error' ? '#f0a199' : 'var(--bone-2)'}">${esc(a.statusText)}</span>` : `<span class="tile-meta">${esc(quota)}</span>`;
     return `<button type="button" class="tile ${cls}" data-agent="${esc(a.id)}">
-      ${tileIcon(a.color, a.glyph, `<i class="dot ${dot}"></i>${a.kind === 'local' ? '<span class="corner">LOCAL</span>' : ''}`)}
+      ${tileIcon(a.color, a.glyph, `<i class="dot ${dot}"></i>${a.kind === 'local' ? '<span class="corner">LOCAL</span>' : a.kind === 'cuenta' ? '<span class="corner">CUENTA</span>' : ''}`)}
       <span class="tile-name">${esc(a.name)}</span>
       <span class="tile-meta">${esc(mode)}</span>
       <span class="tile-quota"><i style="width:${pct}%;background:${esc(a.color)}"></i></span>
@@ -2975,11 +3012,12 @@ echo "== Listo: \${#FILES[@]} archivo(s) copiados. Respaldo de lo reemplazado: $
   function renderSquad() {
     const agents = agentList();
     const working = state.tasks.filter((t) => t.status === 'working').map((t) => t.agent).join(',');
-    const sig = JSON.stringify([agents.map((a) => [a.id, a.name, a.model, a.apiKey ? 1 : 0, (a.extraKeys || []).length, a.status, a.statusText, a.exhausted, Math.round(a.tokensLeft === Infinity ? -1 : a.tokensLeft), Math.round(a.used || 0), Math.ceil(Math.min(Rate.wait(a), 1e9) / 1000), Rate.usage(a).map((k) => k.n).join()]), working, state.settings.liveMode]);
+    const sig = JSON.stringify([agents.map((a) => [a.id, a.name, a.model, a.apiKey ? 1 : 0, (a.extraKeys || []).length, a.status, a.statusText, a.exhausted, Math.round(a.tokensLeft === Infinity ? -1 : a.tokensLeft), Math.round(a.used || 0), Math.ceil(Math.min(Rate.wait(a), 1e9) / 1000), Rate.usage(a).map((k) => k.n).join()]), working, state.settings.liveMode, !!state.bridge.info]);
     if (sig === squadSig) return;
     squadSig = sig;
     const cloud = agents.filter((a) => a.kind === 'cloud');
     const local = agents.filter((a) => a.kind === 'local');
+    const cuentas = agents.filter((a) => a.kind === 'cuenta');
     const missing = Object.keys(PROVIDERS).filter((pid) => !state.agents[pid]);
     let html = '';
     if (!agents.length) {
@@ -2992,6 +3030,9 @@ echo "== Listo: \${#FILES[@]} archivo(s) copiados. Respaldo de lo reemplazado: $
     html += `</div></div><div class="squad-group"><div class="eyebrow">Local · ${local.length}</div><div class="squad">`;
     html += local.map(agentTile).join('');
     html += `<button type="button" class="tile tile-add" data-act="add-local"><span class="tile-icon dashed">${icon('plug')}</span><span class="tile-name">Runtime local</span><span class="tile-meta">Ollama · LM Studio…</span></button>`;
+    html += `</div></div><div class="squad-group"><div class="eyebrow">Con tu cuenta · ${cuentas.length}</div><div class="squad">`;
+    html += cuentas.map(agentTile).join('');
+    html += `<button type="button" class="tile tile-add" data-act="add-cuenta"><span class="tile-icon dashed">${icon('plug')}</span><span class="tile-name">Iniciar sesión</span><span class="tile-meta">ChatGPT · Claude · Google…</span></button>`;
     html += `</div></div>`;
     $('#squad').innerHTML = html;
   }
@@ -3125,15 +3166,18 @@ echo "== Listo: \${#FILES[@]} archivo(s) copiados. Respaldo de lo reemplazado: $
       const meta = k === 'webllm' ? (noGpu ? 'Requiere WebGPU' : 'Navegador') : p.baseUrl.replace('http://', '');
       return `<button type="button" class="tile" data-pick-local="${k}" ${noGpu ? 'disabled' : ''}>${tileIcon(p.color, p.glyph, '<span class="corner">LOCAL</span>')}<span class="tile-name">${esc(p.name)}</span><span class="tile-meta">${esc(meta)}</span></button>`;
     }).join('');
+    const cuentas = Object.entries(CUENTAS).map(([pid, c]) => `<button type="button" class="tile ${state.agents[pid] ? '' : 'off'}" data-pick-cuenta="${pid}">${tileIcon(c.color, c.glyph, (state.agents[pid] ? '<i class="dot ok"></i>' : '') + '<span class="corner">CUENTA</span>')}<span class="tile-name">${esc(c.name)}</span><span class="tile-meta">${esc(c.tool)}</span></button>`).join('');
     $('#pickerBody').innerHTML = `
       <div ${focus === 'local' ? 'style="order:2"' : ''}><div class="eyebrow" style="margin-bottom:16px">Nube (API key o demo)</div><div class="picker">${cloud}</div></div>
-      <div><div class="eyebrow" style="margin-bottom:16px">Local (sin cuota)</div><div class="picker">${local}</div></div>`;
+      <div><div class="eyebrow" style="margin-bottom:16px">Local (sin cuota)</div><div class="picker">${local}</div></div>
+      <div ${focus === 'cuenta' ? 'style="order:-1"' : ''}><div class="eyebrow" style="margin-bottom:16px">Con tu cuenta (sin API · vía puente de Linux)</div><div class="picker">${cuentas}</div></div>`;
     openModal('pickerModal');
   }
 
   let draft = null, draftIsNew = false;
   function setSheetOut(msg, cls = '') { const o = $('#sheetOut'); if (o) { o.textContent = msg; o.className = 'out ' + cls; } }
   function openAgentSheet(opts) {
+    if (opts.cuenta) { draft = state.agents[opts.cuenta] ? { ...state.agents[opts.cuenta], skills: [...state.agents[opts.cuenta].skills] } : newAccountAgent(opts.cuenta); draftIsNew = !state.agents[opts.cuenta]; renderAgentSheet(); openModal('agentModal'); return; }
     if (opts.id && state.agents[opts.id]) { draft = { ...state.agents[opts.id], skills: [...(state.agents[opts.id].skills || [])] }; draftIsNew = false; }
     else if (opts.pid) { draft = state.agents[opts.pid] ? { ...state.agents[opts.pid] } : newCloudAgent(opts.pid); draftIsNew = !state.agents[opts.pid]; }
     else { draft = newLocalAgent(opts.preset || 'ollama'); draftIsNew = true; }
@@ -3160,8 +3204,30 @@ echo "== Listo: \${#FILES[@]} archivo(s) copiados. Respaldo de lo reemplazado: $
         <div><label class="lbl eyebrow" for="fTpm">Tokens / min</label><input id="fTpm" class="field mono" type="number" min="0" value="${a.tpm || 0}" /></div>
       </div>${used}`;
   }
+  function accountSheet(a) {
+    const c = CUENTAS[a.pid];
+    $('#agentTitle').textContent = `Agente con tu cuenta // ${c.name}`;
+    const bridge = state.bridge.info;
+    $('#agentSheet').innerHTML = `<div class="sheet-body">
+        <div class="agent-hero">${tileIcon(a.color, a.glyph, '<span class="corner">CUENTA</span>')}<div><h3>${esc(c.name)}</h3><p>${esc(c.tool)} · ${esc(c.plan)}</p></div></div>
+        <div class="help"><h5 class="eyebrow">Cómo funciona</h5><p style="margin:0">Sin claves de API: la página envía cada petición al puente de Linux (<span class="mono">icaro</span>) y este usa la herramienta oficial <b>${esc(c.tool)}</b> con la sesión que iniciaste en tu equipo. Las peticiones cuentan contra los límites de tu plan.</p></div>
+        <div class="help"><h5 class="eyebrow">Iniciar sesión (una vez, en tu terminal)</h5><div class="code"><button class="btn btn-xs cp" type="button" data-copy><svg data-i="copy"></svg>Copiar</button><span>icaro\n/entrar ${esc(c.cmd)}</span></div>
+          <p class="muted" style="margin:8px 0 0;font-size:12.5px">O en la app Ícaro: IAs → «Con tu cuenta · sin API» → Instalar e iniciar sesión.</p></div>
+        <div class="row2"><div><label class="lbl eyebrow" for="fModel">Modelo (opcional)</label><input id="fModel" class="field mono" value="${esc(a.model)}" placeholder="predeterminado de tu cuenta" /></div>
+          <div><span class="lbl eyebrow">Puente</span><div class="field mono" style="display:flex;align-items:center">${bridge ? 'conectado' : 'desconectado'}</div></div></div>
+        <div><span class="lbl eyebrow">Categorías asignables</span><div class="skills">${Object.entries(CATEGORY_META).map(([k, x]) => `<button type="button" class="skill ${a.skills.includes(k) ? 'on' : ''}" data-skill="${k}">${esc(x.label)}</button>`).join('')}</div></div>
+        <div class="out ${bridge ? '' : 'err'}" id="sheetOut">${esc(a.statusText || (bridge ? '' : 'Conecta el puente de Linux para usar tu cuenta (Hardware y Linux → Puente local).'))}</div>
+      </div>
+      <div class="sheet-foot">
+        ${!draftIsNew ? `<button type="button" class="btn btn-sm btn-danger left" data-act="remove">${icon('trash')}Quitar</button>` : ''}
+        <button type="button" class="btn btn-sm" data-act="test">${icon('refresh')}Probar sesión</button>
+        <button type="button" class="btn btn-sm btn-solid" data-act="save">${draftIsNew ? 'Conectar' : 'Guardar'}</button>
+      </div>`;
+    hydrateIcons($('#agentSheet'));
+  }
   function renderAgentSheet() {
     const a = draft;
+    if (a.kind === 'cuenta') { accountSheet(a); return; }
     const isLocal = a.kind === 'local';
     const isWeb = isLocal && a.runtime === 'webllm';
     const p = isLocal ? LOCAL_PRESETS[a.preset] : PROVIDERS[a.pid];
@@ -3186,6 +3252,7 @@ echo "== Listo: \${#FILES[@]} archivo(s) copiados. Respaldo de lo reemplazado: $
         <div><label class="lbl eyebrow" for="fKeys">Claves adicionales (una por línea)</label><textarea id="fKeys" class="field mono keys-area" rows="2" spellcheck="false" autocomplete="off">${esc((a.extraKeys || []).join('\n'))}</textarea></div>
         <div><label class="lbl eyebrow" for="fModel">Modelo</label><input id="fModel" class="field mono" list="modelList" value="${esc(a.model)}" placeholder="${esc(p.defaultModel)}" /><datalist id="modelList"></datalist></div>
         ${limitFields(a)}
+        ${a.pid === 'openrouter' ? `<div class="help"><h5 class="eyebrow">Sin copiar claves</h5><p style="margin:0 0 10px">Inicia sesión en OpenRouter y autoriza a Ícaro: OpenRouter crea una clave de tu cuenta y la página la recibe sola.</p><button type="button" class="btn btn-sm btn-solid" data-act="or-login">${icon('plug')}Iniciar sesión con OpenRouter</button></div>` : ''}
         ${!['gemini', 'openrouter'].includes(a.pid) ? `<div class="help"><p style="margin:0">Si el navegador bloquea CORS, añade un proxy en <button type="button" class="linkish" data-act="open-settings">Ajustes</button>.</p></div>` : ''}`;
     }
     $('#agentSheet').innerHTML = `<div class="sheet-body">
@@ -3229,7 +3296,9 @@ echo "== Listo: \${#FILES[@]} archivo(s) copiados. Respaldo de lo reemplazado: $
   function sheetSave(asDemo) {
     readSheet();
     const a = draft;
-    if (a.kind === 'cloud') {
+    if (a.kind === 'cuenta') {
+      if (!a.skills.length) a.skills = [CUENTAS[a.pid].ideal];
+    } else if (a.kind === 'cloud') {
       if (asDemo) a.apiKey = '';
       else if (!a.apiKey) { setSheetOut('Ingresa una API key o pulsa «Usar en demo».', 'err'); return; }
       if (!a.model) a.model = PROVIDERS[a.pid].defaultModel;
@@ -3239,12 +3308,50 @@ echo "== Listo: \${#FILES[@]} archivo(s) copiados. Respaldo de lo reemplazado: $
     }
     a.status = a.status === 'error' || a.status === 'exhausted' ? 'idle' : a.status;
     a.exhausted = false;
-    const becameReal = (a.kind === 'local' || a.apiKey) && !state.settings.liveMode;
+    const becameReal = (a.kind === 'local' || a.kind === 'cuenta' || a.apiKey) && !state.settings.liveMode;
     state.agents[a.id] = Object.assign(state.agents[a.id] || {}, a);
     if (becameReal) { state.settings.liveMode = true; toast('Modo Real activado.', 'info'); }
     log(`Agente guardado: ${a.name}.`, 'ok');
     closeModal('agentModal');
     applyStrategy(false);
+  }
+
+  const bytesB64url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  async function openrouterLogin() {
+    if (state.running) { toast('Pausa antes de iniciar sesión.', 'warn'); return; }
+    if (!crypto?.subtle) { toast('Este navegador necesita HTTPS para iniciar sesión.', 'warn'); return; }
+    const verifier = bytesB64url(crypto.getRandomValues(new Uint8Array(32)));
+    const challenge = bytesB64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
+    SS.set('icaro_or_pkce', { verifier, t: Date.now() });
+    saveSettings();
+    const back = location.origin + location.pathname;
+    location.assign(`https://openrouter.ai/auth?callback_url=${encodeURIComponent(back)}&code_challenge=${challenge}&code_challenge_method=S256`);
+  }
+  async function openrouterCallback() {
+    const q = new URLSearchParams(location.search);
+    const code = q.get('code');
+    const pk = SS.get('icaro_or_pkce');
+    if (!code || !pk?.verifier) return;
+    SS.del('icaro_or_pkce');
+    q.delete('code');
+    history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
+    if (Date.now() - (pk.t || 0) > 15 * 60000) { toast('El inicio de sesión con OpenRouter caducó; repítelo.', 'warn'); return; }
+    try {
+      const res = await fetch('https://openrouter.ai/api/v1/auth/keys', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code, code_verifier: pk.verifier, code_challenge_method: 'S256' }) });
+      if (!res.ok) throw await httpErr(res);
+      const { key } = await res.json();
+      if (!key) throw new Error('OpenRouter no devolvió la clave.');
+      const a = state.agents.openrouter || newCloudAgent('openrouter');
+      Object.assign(a, { apiKey: key, status: 'idle', statusText: '', exhausted: false });
+      state.agents.openrouter = a;
+      state.settings.liveMode = true;
+      saveSettings(); applyStrategy(false);
+      log('OpenRouter conectado con tu cuenta (clave creada por OpenRouter).', 'ok');
+      toast('OpenRouter conectado con tu cuenta.', 'ok');
+    } catch (e) {
+      toast('No se pudo completar el inicio de sesión con OpenRouter: ' + describeError(e), 'warn');
+    }
   }
 
   function openTaskModal(id) {
@@ -3393,6 +3500,7 @@ export default {
       if (d.provider) { openAgentSheet({ pid: d.provider }); return; }
       if (d.pickCloud) { closeModal('pickerModal'); openAgentSheet({ pid: d.pickCloud }); return; }
       if (d.pickLocal) { closeModal('pickerModal'); openAgentSheet({ preset: d.pickLocal }); return; }
+      if (d.pickCuenta) { closeModal('pickerModal'); openAgentSheet({ cuenta: d.pickCuenta }); return; }
       if (d.respreset) { openAgentSheet({ preset: d.respreset }); return; }
       if (d.rcat) { state.resFilter = d.rcat; $$('[data-rcat]').forEach((b) => b.classList.toggle('on', b.dataset.rcat === d.rcat)); renderResources(); return; }
       if (d.file) { state.selectedFile = d.file; state.followActive = false; filesSig = ''; renderFiles(); return; }
@@ -3417,6 +3525,8 @@ export default {
         case 'demo-all': connectAllDemo(); return;
         case 'aviso': e.preventDefault(); avisoNext = null; $('#avisoCheck').checked = !!LS.get(K_AVISO); $('#btnAvisoOk').disabled = !LS.get(K_AVISO); openModal('avisoModal'); return;
         case 'add-local': openPicker('local'); return;
+        case 'add-cuenta': openPicker('cuenta'); return;
+        case 'or-login': openrouterLogin(); return;
         case 'open-settings': closeModal('agentModal'); openSettings(); return;
         case 'test': sheetTest(); return;
         case 'save': sheetSave(false); return;
@@ -3728,7 +3838,7 @@ export default {
     if (r.autocorregir) s.autofix = { ...s.autofix, ...r.autocorregir };
     if (r.linux) Object.assign(s.linux, r.linux);
     if ('proxy' in r) s.proxy = r.proxy;
-    s.liveMode = agentList().some((a) => a.kind === 'local' || a.apiKey);
+    s.liveMode = agentList().some((a) => a.kind === 'local' || a.kind === 'cuenta' || a.apiKey);
     $('#strategySelect').value = s.strategy;
     $('#toggleRelay').checked = s.autoRelay;
     $('#threadSlider').value = Math.min(s.threads, Number($('#threadSlider').max));
@@ -3821,6 +3931,7 @@ export default {
     renderAll();
     if (hashToken) withAviso(() => connectBridge(true));
     recipeFromUrl();
+    openrouterCallback();
   }
   document.addEventListener('DOMContentLoaded', init);
   </script>
