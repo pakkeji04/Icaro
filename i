@@ -28,15 +28,27 @@ if ! command -v python3 >/dev/null 2>&1; then
 fi
 
 FILES="icaro.py icaro_app.py app.html icaro.svg"
+RAW=""
+if [[ "$BASE" =~ ^https://([A-Za-z0-9-]+)\.github\.io/([A-Za-z0-9._-]+)/?$ ]]; then
+  RAW="https://raw.githubusercontent.com/${BASH_REMATCH[1]}/${BASH_REMATCH[2]}/main"
+fi
+bajar() {
+  if [ -n "${ICARO_SRC:-}" ]; then cp "$ICARO_SRC/$1" "$2"; return; fi
+  curl -fsSL "${BASE%/}/$1" -o "$2" 2>/dev/null && return 0
+  if [ -n "$RAW" ] && curl -fsSL "$RAW/$1" -o "$2"; then
+    echo "  (${BASE%/}/$1 no respondió; descargado desde $RAW)" >&2
+    return 0
+  fi
+  echo "No se pudo descargar ${BASE%/}/$1 (404: revisa mayúsculas y minúsculas en la dirección y que GitHub Pages esté activo)." >&2
+  return 1
+}
 
 if [ -n "$PAQUETE" ]; then
   command -v makepkg >/dev/null 2>&1 || { echo "--paquete es para Arch y derivadas (CachyOS, EndeavourOS, Manjaro…): no encontré makepkg." >&2; exit 1; }
   [ "$(id -u)" -ne 0 ] || { echo "makepkg no se ejecuta como root: usa tu usuario normal (pedirá sudo para instalar)." >&2; exit 1; }
   TMP="$(mktemp -d)"
   trap 'rm -rf "$TMP"' EXIT
-  for f in PKGBUILD $FILES; do
-    if [ -n "${ICARO_SRC:-}" ]; then cp "$ICARO_SRC/linux/$f" "$TMP/$f"; else curl -fsSL "${BASE%/}/linux/$f" -o "$TMP/$f"; fi
-  done
+  for f in PKGBUILD $FILES; do bajar "linux/$f" "$TMP/$f"; done
   python3 -c 'import sys; compile(open(sys.argv[1], encoding="utf-8").read(), "icaro.py", "exec")' "$TMP/icaro.py"
   sed -i "s|https://pakkeji04.github.io/Icaro|${BASE%/}|g" "$TMP/PKGBUILD"
   if [ -r /dev/tty ] && [ -t 1 ]; then
@@ -55,13 +67,7 @@ if [ -n "$PAQUETE" ]; then
 fi
 
 mkdir -p "$DIR" "$BIN"
-for f in $FILES; do
-  if [ -n "${ICARO_SRC:-}" ]; then
-    cp "$ICARO_SRC/linux/$f" "$DIR/$f.new"
-  else
-    curl -fsSL "${BASE%/}/linux/$f" -o "$DIR/$f.new"
-  fi
-done
+for f in $FILES; do bajar "linux/$f" "$DIR/$f.new"; done
 python3 -c 'import sys; compile(open(sys.argv[1], encoding="utf-8").read(), "icaro.py", "exec")' "$DIR/icaro.py.new"
 for f in $FILES; do mv "$DIR/$f.new" "$DIR/$f"; done
 printf '#!/bin/sh\nexec python3 "%s/icaro.py" "$@"\n' "$DIR" > "$BIN/icaro"

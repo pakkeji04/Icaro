@@ -1619,10 +1619,29 @@ def lab_chat(model, key, messages):
                     wait = 20
                 time.sleep(min(wait, 120))
                 continue
+            if exc.code == 404:
+                raise RuntimeError(model_not_found(model, key))
             raise RuntimeError("HTTP %d del modelo: %s" % (exc.code, detail))
         except urllib.error.URLError as exc:
             raise RuntimeError("Sin respuesta de %s: %s" % (model["url"], exc.reason))
     raise RuntimeError("El proveedor sigue limitando las peticiones.")
+
+
+def model_not_found(model, key):
+    name = LAB_PROVIDERS[model["proveedor"]][0]
+    ids = []
+    try:
+        req = urllib.request.Request(model["url"] + "/models", headers={"Authorization": "Bearer " + key} if key else {})
+        with urllib.request.urlopen(req, timeout=10) as res:
+            ids = [m.get("id", "") for m in (json.load(res).get("data") or []) if m.get("id")]
+    except Exception:
+        return "%s respondió 404 en %s: revisa la URL (debe terminar en /v1)." % (name, model["url"] + "/chat/completions")
+    msg = "El modelo «%s» no existe en %s (HTTP 404)." % (model["modelo"], name)
+    if model["proveedor"] == "ollama":
+        msg += " Descárgalo con:  ollama pull %s" % model["modelo"]
+    if ids:
+        msg += "  Disponibles: %s%s." % (", ".join(sorted(ids)[:10]), "…" if len(ids) > 10 else "")
+    return msg + "  Cámbialo con /modelo %s:MODELO (terminal) o en la app." % model["proveedor"]
 
 
 def lab_parse(text):
@@ -3072,6 +3091,11 @@ def cmd_app_web(cfg, no_window=False):
     return 0
 
 
+def raw_base(base):
+    found = re.match(r"^https://([A-Za-z0-9-]+)\.github\.io/([A-Za-z0-9._-]+)/?$", base or "")
+    return "https://raw.githubusercontent.com/%s/%s/main" % found.groups() if found else ""
+
+
 def packaged():
     return SELF_PATH.startswith(("/usr/", "/opt/"))
 
@@ -3108,11 +3132,19 @@ def cmd_actualizar(cfg):
         say("  Actualiza con:  curl -fsSL %s/i | bash -s -- --paquete" % cfg["base"].rstrip("/"), BONE)
         return 1
     got = {}
+    raw = raw_base(cfg["base"])
     for name in ("icaro.py", "icaro_app.py", "app.html", "icaro.svg"):
         url = cfg["base"].rstrip("/") + "/linux/" + name
         try:
-            with urllib.request.urlopen(url, timeout=20) as res:
-                got[name] = res.read()
+            try:
+                with urllib.request.urlopen(url, timeout=20) as res:
+                    got[name] = res.read()
+            except urllib.error.HTTPError:
+                if not raw:
+                    raise
+                url = raw + "/linux/" + name
+                with urllib.request.urlopen(url, timeout=20) as res:
+                    got[name] = res.read()
             if name == "icaro.py":
                 compile(got[name], "icaro.py", "exec")
         except Exception as exc:

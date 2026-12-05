@@ -3,7 +3,7 @@
 # Sin clonar nada:               curl -fsSL https://pakkeji04.github.io/Icaro/i | bash -s -- --paquete
 pkgname=icaro
 pkgver=2.7
-pkgrel=1
+pkgrel=2
 pkgdesc="Terminal de IA, laboratorio y app de escritorio de Proyecto Ícaro"
 arch=('any')
 url="https://pakkeji04.github.io/Icaro"
