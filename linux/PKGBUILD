@@ -2,8 +2,8 @@
 # Desde esta carpeta (linux/):   makepkg -si
 # Sin clonar nada:               curl -fsSL https://pakkeji04.github.io/Icaro/i | bash -s -- --paquete
 pkgname=icaro
-pkgver=2.7
-pkgrel=2
+pkgver=2.8
+pkgrel=1
 pkgdesc="Terminal de IA, laboratorio y app de escritorio de Proyecto Ícaro"
 arch=('any')
 url="https://pakkeji04.github.io/Icaro"

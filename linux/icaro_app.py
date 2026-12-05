@@ -390,6 +390,83 @@ class TextDialog(QDialog):
         box.addLayout(buttons)
 
 
+class LocalDialog(QDialog):
+    """Runtime local sin respuesta: muestra el motivo y el comando; la persona decide."""
+
+    def __init__(self, parent, name, url, reason, command):
+        super().__init__(parent)
+        self.setWindowTitle("%s no responde" % name)
+        self.setMinimumWidth(640)
+        self.choice = ""
+        box = QVBoxLayout(self)
+        box.setContentsMargins(22, 22, 22, 22)
+        box.setSpacing(12)
+        box.addWidget(label("IA LOCAL SIN RESPUESTA", aviso_t="1"))
+        box.addWidget(label("%s no responde" % name, h1="1"))
+        box.addWidget(label("%s  ·  %s" % (reason, url), wrap=True, dim="1"))
+        if command:
+            box.addWidget(label("Ejecuta este comando en tu terminal (sudo te pedirá tu contraseña allí; no pasa por ninguna IA):", wrap=True))
+            view = QPlainTextEdit(command)
+            view.setReadOnly(True)
+            view.setProperty("mono", "1")
+            view.setFixedHeight(64)
+            box.addWidget(view)
+        box.addWidget(label("También puedes usar tu cuenta de ChatGPT, Claude, Google o GitHub Copilot sin API, o una IA en la nube con capa gratuita (Groq u OpenRouter): todo está en IAs.", wrap=True, warn="1"))
+        row = FlowLayout(None, 8)
+        holder = QWidget()
+        holder.setLayout(row)
+        if command:
+            row.addWidget(button("Ejecutar en una terminal", "rust", "terminal", cb=lambda: self.done_with("terminal")))
+            row.addWidget(button("Copiar comando", icon="copy", cb=lambda: (QApplication.clipboard().setText(command), self.done_with("copiar"))))
+        row.addWidget(button("Usar mi cuenta u otra IA", cb=lambda: self.done_with("nube")))
+        row.addWidget(button("Cancelar", cb=self.reject))
+        box.addWidget(holder)
+
+    def done_with(self, choice):
+        self.choice = choice
+        self.accept()
+
+
+class AccountDialog(QDialog):
+    """IA con tu cuenta: instalar la CLI oficial e iniciar sesión en una terminal."""
+
+    def __init__(self, parent, row):
+        super().__init__(parent)
+        self.setWindowTitle(row["nombre"])
+        self.setMinimumWidth(660)
+        self.choice = ""
+        box = QVBoxLayout(self)
+        box.setContentsMargins(22, 22, 22, 22)
+        box.setSpacing(12)
+        box.addWidget(label("IA CON TU CUENTA · SIN API", aviso_t="1"))
+        box.addWidget(label(row["nombre"], h1="1"))
+        box.addWidget(label("%s · %s" % (row["herramienta"], row["plan"]), wrap=True, dim="1"))
+        steps = []
+        if not row["instalado"]:
+            steps.append(row["instalar"])
+        steps.append(row["entrar"])
+        self.command = " && ".join(steps)
+        box.addWidget(label(("1) Instalar la herramienta oficial y 2) iniciar sesión. " if not row["instalado"] else "Iniciar sesión. ")
+                            + row["entrar_nota"] + " Tu contraseña y tu sesión quedan en la herramienta oficial; Ícaro no las ve.", wrap=True))
+        view = QPlainTextEdit(self.command)
+        view.setReadOnly(True)
+        view.setProperty("mono", "1")
+        view.setFixedHeight(64)
+        box.addWidget(view)
+        box.addWidget(label("Las peticiones cuentan contra los límites de tu plan. La herramienta se ejecuta en una carpeta temporal vacía y "
+                            "sin sus herramientas propias; las acciones las ejecuta Ícaro en su sandbox, como con las API.", wrap=True, warn="1"))
+        holder = QWidget()
+        row_l = FlowLayout(holder, 8)
+        row_l.addWidget(button("Abrir en una terminal", "rust", "terminal", cb=lambda: self.done_with("terminal")))
+        row_l.addWidget(button("Copiar comando", icon="copy", cb=lambda: (QApplication.clipboard().setText(self.command), self.done_with("copiar"))))
+        row_l.addWidget(button("Cancelar", cb=self.reject))
+        box.addWidget(holder)
+
+    def done_with(self, choice):
+        self.choice = choice
+        self.accept()
+
+
 class Main(QMainWindow):
     def __init__(self, motor, cfg):
         super().__init__()
@@ -848,6 +925,7 @@ class Main(QMainWindow):
     def provider_changed(self):
         key = self.lab_prov.currentData()
         self.lab_modelo.setText(self.estado["proveedores"][key]["modelo"])
+        self.lab_modelo.setPlaceholderText("predeterminado de tu cuenta" if self.estado["proveedores"][key].get("cuenta") else "")
         self.lab_url_wrap.setVisible(key == "url")
 
     def render_perfil_combo(self):
@@ -904,12 +982,77 @@ class Main(QMainWindow):
         if folder:
             self.lab_desde.setText(folder)
 
+    def check_local(self, provider, model_name, url=""):
+        """True si el proveedor no es local o si responde; si no, ofrece la solución."""
+        if provider in self.M.CUENTAS:
+            return self.check_account(provider)
+        if provider not in ("ollama", "lmstudio", "llamacpp"):
+            return True
+        model = self.M.lab_model(provider + ":" + model_name, url)
+        if self.M.local_up(model, 1.0):
+            return True
+        reason, command = self.M.local_fix(model)
+        dlg = LocalDialog(self, self.M.LAB_PROVIDERS[provider][0], model["url"], reason, command)
+        dlg.exec()
+        if dlg.choice == "terminal":
+            try:
+                term = self.M.open_terminal(os.path.expanduser("~"), command=command)
+                self.info("Terminal abierta (%s). Cuando termine, Ícaro lo detectará." % term)
+                self.watch_local(model)
+            except ValueError as exc:
+                QApplication.clipboard().setText(command)
+                self.error(str(exc) + " Comando copiado al portapapeles.")
+        elif dlg.choice == "copiar":
+            self.info("Comando copiado. Pégalo en tu terminal.")
+            self.watch_local(model)
+        elif dlg.choice == "nube":
+            self.show_page("ias")
+            self.info("Arriba: inicia sesión con tu cuenta (sin API). Abajo: pega una clave de Groq u OpenRouter. Después pulsa «Usar en el laboratorio».")
+        return False
+
+    def check_account(self, provider, force=False):
+        row = next(r for r in self.M.accounts_ai_info() if r["proveedor"] == provider)
+        if not force and row["instalado"] and row["sesion"] != "no iniciada":
+            return True
+        self.account_flow(row)
+        return False
+
+    def account_flow(self, row):
+        dlg = AccountDialog(self, row)
+        dlg.exec()
+        if dlg.choice == "terminal":
+            try:
+                term = self.M.open_terminal(os.path.expanduser("~"), command=dlg.command)
+                self.info("Terminal abierta (%s). Cuando termines de iniciar sesión, pulsa Probar en IAs." % term)
+            except ValueError as exc:
+                QApplication.clipboard().setText(dlg.command)
+                self.error(str(exc) + " Comando copiado al portapapeles.")
+        elif dlg.choice == "copiar":
+            self.info("Comando copiado. Pégalo en tu terminal.")
+
+    def watch_local(self, model):
+        started = time.time()
+        timer = QTimer(self)
+
+        def tick():
+            if self.M.local_up(model, 0.5):
+                timer.stop()
+                self.info("✓ %s ya responde. Si el modelo aún se descarga, espera a que termine en la terminal." % self.M.LAB_PROVIDERS[model["proveedor"]][0])
+                if self.stack.currentWidget() is self.pages["ias"]:
+                    self.load_ias()
+            elif time.time() - started > 1800:
+                timer.stop()
+        timer.timeout.connect(tick)
+        timer.start(3000)
+
     def start_lab(self):
         if not self.require_aviso():
             return
         tarea = self.lab_tarea.toPlainText().strip()
         if not tarea:
             return self.error("Escribe una tarea.")
+        if not self.check_local(self.lab_prov.currentData(), self.lab_modelo.text().strip(), self.lab_url.text().strip()):
+            return
         sens = [a for a in self.lab_acc if self.sens(a)]
         text = " ".join(self.M.AVISO[:4]) + "<br><br><b>Accesos:</b> " + html.escape(", ".join(map(self.acc_label, self.lab_acc)) or "ninguno (sandbox sin red)")
         if sens:
@@ -1186,7 +1329,6 @@ class Main(QMainWindow):
     def page_ias(self):
         scroll, box = self.page_frame("IAs", "Proveedores, claves y <i style='color:%s'>uso de hoy</i>" % C["rust"], button("Actualizar", icon="refresh", sm=True, cb=self.load_ias))
         self.ias_note = label("", warn="1", wrap=True)
-        box.addWidget(self.ias_note)
         self.ias = QTableWidget(0, 7)
         self.ias.setHorizontalHeaderLabels(["PROVEEDOR", "MODELO", "CLAVE", "HOY", "ESTADO", "CLAVE NUEVA", ""])
         self.ias.verticalHeader().hide()
@@ -1200,6 +1342,25 @@ class Main(QMainWindow):
             hdr.setSectionResizeMode(col, mode)
         self.ias.setColumnWidth(1, 230)
         self.ias.setColumnWidth(6, 96)
+        box.addWidget(label("CON TU CUENTA · SIN API", h2="1"))
+        box.addWidget(label("Usa la herramienta oficial de cada servicio con tu propia cuenta (sin claves de API). "
+                            "Las peticiones cuentan contra los límites de tu plan.", wrap=True, dim="1"))
+        self.acc_ai = QTableWidget(0, 6)
+        self.acc_ai.setHorizontalHeaderLabels(["SERVICIO", "HERRAMIENTA OFICIAL", "PLAN", "SESIÓN", "HOY", ""])
+        self.acc_ai.verticalHeader().hide()
+        self.acc_ai.verticalHeader().setDefaultSectionSize(52)
+        self.acc_ai.setShowGrid(False)
+        self.acc_ai.setSelectionMode(QAbstractItemView.NoSelection)
+        self.acc_ai.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.acc_ai.setMinimumHeight(250)
+        hdr = self.acc_ai.horizontalHeader()
+        for col, mode in enumerate((QHeaderView.ResizeToContents, QHeaderView.ResizeToContents, QHeaderView.Stretch, QHeaderView.ResizeToContents,
+                                    QHeaderView.ResizeToContents, QHeaderView.ResizeToContents)):
+            hdr.setSectionResizeMode(col, mode)
+        box.addWidget(self.acc_ai)
+        box.addWidget(label("CON CLAVE DE API O IA LOCAL", h2="1"))
+        box.addWidget(self.ias_note)
+        self.ias.setMinimumHeight(420)
         box.addWidget(self.ias, 1)
         return scroll
 
@@ -1207,6 +1368,7 @@ class Main(QMainWindow):
         self.ias_note.setText("Las claves se guardan en el llavero del sistema (Secret Service). Nunca se muestran a las IAs." if self.estado.get("llavero")
                               else "Sin llavero del sistema (secret-tool): las claves se guardan en ~/.config/icaro/claves.json con permisos 600.")
         self.background("/api/ias", done=self.render_ias)
+        self.background("/api/ias-cuenta", done=self.render_acc_ai)
 
     def render_ias(self, res):
         self.ias.setRowCount(0)
@@ -1237,6 +1399,13 @@ class Main(QMainWindow):
             state = QTableWidgetItem(("%s%s" % (r["estado"], " · %d modelos" % len(r["modelos"]) if r["modelos"] else "")) if r["local"] else "")
             state.setForeground(QColor(C["sage"] if r["estado"] == "activo" else C["mute"]))
             self.ias.setItem(row, 4, state)
+            if r["local"] and r["estado"] != "activo":
+                cell = QWidget()
+                cl = QHBoxLayout(cell)
+                cl.setContentsMargins(4, 6, 4, 6)
+                cl.addWidget(button("Preparar…", "rust", "terminal", sm=True, cb=lambda _=False, p=r["proveedor"], m=model: self.check_local(p, m.text().strip())))
+                cl.addStretch()
+                self.ias.setCellWidget(row, 5, cell)
             if not r["local"]:
                 cell = QWidget()
                 cl = QHBoxLayout(cell)
@@ -1257,6 +1426,55 @@ class Main(QMainWindow):
             wl.setContentsMargins(4, 6, 4, 6)
             wl.addWidget(test)
             self.ias.setCellWidget(row, 6, wrap)
+
+    def render_acc_ai(self, res):
+        self.acc_ai.setRowCount(0)
+        for r in res["cuentas"]:
+            row = self.acc_ai.rowCount()
+            self.acc_ai.insertRow(row)
+            self.acc_ai.setItem(row, 0, QTableWidgetItem(r["nombre"]))
+            self.acc_ai.setItem(row, 1, QTableWidgetItem(r["herramienta"]))
+            plan = QTableWidgetItem(r["plan"])
+            plan.setToolTip(r["plan"])
+            plan.setForeground(QColor(C["dim"]))
+            self.acc_ai.setItem(row, 2, plan)
+            state = r["sesion"] if r["instalado"] else "no instalada"
+            item = QTableWidgetItem(state)
+            item.setForeground(QColor(C["sage"] if state == "iniciada" else C["pink"] if state in ("no instalada", "no iniciada") else C["amber"]))
+            item.setToolTip(r.get("detalle", ""))
+            self.acc_ai.setItem(row, 3, item)
+            self.acc_ai.setItem(row, 4, QTableWidgetItem(str(r["hoy"]["n"])))
+            cell = QWidget()
+            cl = QHBoxLayout(cell)
+            cl.setContentsMargins(4, 6, 4, 6)
+            cl.setSpacing(6)
+            if not r["instalado"] or r["sesion"] != "iniciada":
+                cl.addWidget(button("Instalar e iniciar sesión…" if not r["instalado"] else "Iniciar sesión…", "rust", "terminal", sm=True,
+                                    cb=lambda _=False, x=r: self.account_flow(x)))
+            if r["instalado"]:
+                test = button("Probar", sm=True)
+                test.clicked.connect(lambda _=False, p=r["proveedor"], b=test: self.test_account(p, b))
+                cl.addWidget(test)
+                cl.addWidget(button("Usar en el laboratorio", sm=True, cb=lambda _=False, p=r["proveedor"]: self.use_provider(p)))
+            self.acc_ai.setCellWidget(row, 5, cell)
+
+    def test_account(self, provider, btn):
+        btn.setEnabled(False)
+        btn.setText("…")
+
+        def finish(res, err):
+            btn.setEnabled(True)
+            btn.setText("Probar")
+            if err:
+                self.error(str(err))
+            else:
+                self.info("%s respondió en %s s: sesión correcta." % (res["modelo"], res["latencia"]))
+        self.bg.run(lambda: self.api("/api/ia/probar", {"modelo": provider + ":"}), finish)
+
+    def use_provider(self, provider):
+        self.lab_prov.setCurrentIndex(self.lab_prov.findData(provider))
+        self.show_page("lab")
+        self.info("Laboratorio con %s." % self.M.provider_label(provider))
 
     def save_key(self, provider, entry):
         res = self.call("/api/clave", {"proveedor": provider, "clave": entry.text()})

@@ -3,7 +3,7 @@ import argparse, difflib, getpass, glob, grp, hashlib, hmac, json, os, platform,
 import subprocess, sys, tempfile, textwrap, threading, time, urllib.error, urllib.parse, urllib.request, zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "2.7"
+VERSION = "2.8"
 CONFIG_DIR = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "icaro")
 CONFIG_PATH = os.path.join(CONFIG_DIR, "config.json")
 SELF_PATH = os.path.abspath(__file__)
@@ -1174,6 +1174,201 @@ ROOT_AVISO = [
 ]
 
 
+CUENTAS = {
+    "cuenta-chatgpt": {
+        "nombre": "ChatGPT (tu cuenta)", "herramienta": "Codex CLI de OpenAI", "bin": "codex",
+        "instalar_pacman": "sudo pacman -S --needed nodejs npm && sudo npm install -g @openai/codex",
+        "instalar": "npm install -g @openai/codex",
+        "entrar": "codex login", "entrar_nota": "Se abre el navegador: entra con tu cuenta de ChatGPT.",
+        "salir": "codex logout", "plan": "Incluido en ChatGPT Plus, Pro, Business, Edu y Enterprise",
+        "credenciales": ["~/.codex/auth.json"], "modelo": "",
+    },
+    "cuenta-claude": {
+        "nombre": "Claude (tu cuenta)", "herramienta": "Claude Code de Anthropic", "bin": "claude",
+        "instalar_pacman": "curl -fsSL https://claude.ai/install.sh | bash", "instalar": "curl -fsSL https://claude.ai/install.sh | bash",
+        "entrar": "claude", "entrar_nota": "Escribe /login, elige tu suscripción de Claude y entra en el navegador; luego /exit.",
+        "salir": "claude  (y /logout)", "plan": "Incluido en Claude Pro y Max",
+        "credenciales": ["~/.claude/.credentials.json"], "modelo": "",
+    },
+    "cuenta-google": {
+        "nombre": "Google (tu cuenta)", "herramienta": "Antigravity CLI de Google", "bin": "agy",
+        "instalar_pacman": "curl -fsSL https://antigravity.google/cli/install.sh | bash",
+        "instalar": "curl -fsSL https://antigravity.google/cli/install.sh | bash",
+        "entrar": "agy", "entrar_nota": "Elige «Google OAuth», entra en el navegador, pega el código y sal con /quit.",
+        "salir": "agy  (y /logout)", "plan": "Cuenta de Google gratuita (vista previa, límites ajustados); más con Google AI Pro/Ultra",
+        "credenciales": [], "modelo": "",
+    },
+    "cuenta-copilot": {
+        "nombre": "GitHub Copilot (tu cuenta)", "herramienta": "GitHub Copilot CLI", "bin": "copilot",
+        "instalar_pacman": "sudo pacman -S --needed nodejs npm && sudo npm install -g @github/copilot",
+        "instalar": "npm install -g @github/copilot",
+        "entrar": "copilot login", "entrar_nota": "Copia el código que aparece y pégalo en github.com/login/device.",
+        "salir": "copilot logout", "plan": "Copilot Free (cuota mensual pequeña), Pro y Pro+",
+        "credenciales": [], "modelo": "",
+    },
+}
+
+
+def cli_path(binary):
+    found = shutil.which(binary)
+    if found:
+        return found
+    for folder in ("~/.local/bin", "~/.npm-global/bin", "~/.claude/local", "/usr/local/bin"):
+        path = os.path.join(os.path.expanduser(folder), binary)
+        if os.path.isfile(path) and os.access(path, os.X_OK):
+            return path
+    return ""
+
+
+def account_commands(provider):
+    info = CUENTAS[provider]
+    pm, _ = package_manager()
+    return (info["instalar_pacman"] if pm == "pacman" else info["instalar"]), info["entrar"]
+
+
+def account_status(provider):
+    """instalado (bool), sesion: «iniciada», «no iniciada» o «desconocida», detalle."""
+    info = CUENTAS[provider]
+    exe = cli_path(info["bin"])
+    if not exe:
+        return {"instalado": False, "sesion": "no iniciada", "detalle": "%s no está instalado" % info["herramienta"]}
+    if provider == "cuenta-chatgpt":
+        try:
+            res = subprocess.run([exe, "login", "status"], capture_output=True, text=True, timeout=15)
+            text = (res.stdout + res.stderr).strip()
+            ok = res.returncode == 0 and "not logged" not in text.lower()
+            return {"instalado": True, "sesion": "iniciada" if ok else "no iniciada", "detalle": text.splitlines()[0][:120] if text else ""}
+        except (OSError, subprocess.SubprocessError):
+            pass
+    for path in info["credenciales"]:
+        if os.path.isfile(os.path.expanduser(path)):
+            return {"instalado": True, "sesion": "iniciada", "detalle": exe}
+    return {"instalado": True, "sesion": "desconocida", "detalle": exe + " (pulsa Probar)"}
+
+
+def accounts_ai_info():
+    usage = usage_today()
+    out = []
+    for prov, info in CUENTAS.items():
+        install, login = account_commands(prov)
+        row = dict(account_status(prov), proveedor=prov, nombre=info["nombre"], herramienta=info["herramienta"], plan=info["plan"],
+                   instalar=install, entrar=login, entrar_nota=info["entrar_nota"], hoy=usage.get(prov, {"n": 0, "tok": 0}))
+        out.append(row)
+    return out
+
+
+def provider_label(provider):
+    if provider in CUENTAS:
+        return CUENTAS[provider]["nombre"]
+    return LAB_PROVIDERS.get(provider, (provider,))[0]
+
+
+def render_transcript(messages, limit=0):
+    parts = []
+    for m in messages:
+        if m["role"] == "system":
+            parts.append("=== INSTRUCCIONES DE ÍCARO ===\n" + m["content"])
+        elif m["role"] == "user":
+            parts.append("=== PERSONA / RESULTADOS DE ÍCARO ===\n" + m["content"])
+        else:
+            parts.append("=== TU RESPUESTA ANTERIOR ===\n" + m["content"])
+    parts.append("=== AHORA ===\nResponde SOLO con el siguiente objeto JSON de acción. No uses tus propias herramientas "
+                 "(no leas ni escribas archivos, no ejecutes comandos): Ícaro ejecuta las acciones y te devuelve el resultado.")
+    text = "\n\n".join(parts)
+    if limit and len(text) > limit:
+        head = parts[0][: limit // 3]
+        text = head + "\n\n[… conversación recortada …]\n\n" + text[-(limit - len(head) - 40):]
+    return text
+
+
+ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07]*\x07|\r")
+
+
+def run_in_pty(argv, cwd, timeout):
+    """Algunas CLI (agy -p) solo escriben si su salida es una terminal."""
+    import pty
+    import select
+    master, slave = pty.openpty()
+    proc = subprocess.Popen(argv, cwd=cwd, stdin=subprocess.DEVNULL, stdout=slave, stderr=slave, close_fds=True, start_new_session=True)
+    os.close(slave)
+    chunks, deadline = [], time.time() + timeout
+    try:
+        while True:
+            if time.time() > deadline:
+                proc.kill()
+                raise subprocess.TimeoutExpired(argv, timeout)
+            ready, _, _ = select.select([master], [], [], 0.5)
+            if ready:
+                try:
+                    data = os.read(master, 65536)
+                except OSError:
+                    data = b""
+                if not data:
+                    break
+                chunks.append(data)
+            elif proc.poll() is not None:
+                break
+    finally:
+        os.close(master)
+    proc.wait(timeout=10)
+    return proc.returncode, ANSI_RE.sub("", b"".join(chunks).decode("utf-8", errors="replace"))
+
+
+def cli_chat(model, messages):
+    prov = model["proveedor"]
+    info = CUENTAS[prov]
+    exe = cli_path(info["bin"])
+    install, login = account_commands(prov)
+    if not exe:
+        raise RuntimeError("%s no está instalado. Instálalo con:  %s   y entra con tu cuenta:  %s" % (info["herramienta"], install, login))
+    work = tempfile.mkdtemp(prefix="icaro-cuenta-")
+    name = model["modelo"] if model["modelo"] and model["modelo"] != "predeterminado" else ""
+    started, tokens = time.time(), 0
+    try:
+        if prov == "cuenta-chatgpt":
+            out = os.path.join(work, "respuesta.txt")
+            argv = [exe, "exec", "--skip-git-repo-check", "--sandbox", "read-only", "--ephemeral", "--color", "never", "-o", out] + (["-m", name] if name else []) + ["-"]
+            proc = subprocess.run(argv, input=render_transcript(messages), cwd=work, capture_output=True, text=True, timeout=900)
+            text = _read(out).strip() if os.path.isfile(out) else proc.stdout.strip()
+            code, err = proc.returncode, proc.stderr
+        elif prov == "cuenta-claude":
+            argv = [exe, "-p", "--output-format", "json", "--tools", ""] + (["--model", name] if name else [])
+            proc = subprocess.run(argv, input=render_transcript(messages), cwd=work, capture_output=True, text=True, timeout=900)
+            code, err, text = proc.returncode, proc.stderr, ""
+            try:
+                data = json.loads(proc.stdout)
+                text = str(data.get("result") or "")
+                usage = data.get("usage") or {}
+                tokens = int(usage.get("input_tokens") or 0) + int(usage.get("output_tokens") or 0)
+                if data.get("is_error"):
+                    code, err, text = 1, text, ""
+            except ValueError:
+                text = proc.stdout.strip()
+        elif prov == "cuenta-copilot":
+            argv = [exe, "-p", render_transcript(messages, 100000), "-s", "--no-ask-user"] + (["--model", name] if name else [])
+            proc = subprocess.run(argv, cwd=work, capture_output=True, text=True, timeout=900, stdin=subprocess.DEVNULL)
+            code, err, text = proc.returncode, proc.stderr, proc.stdout.strip()
+        else:
+            argv = [exe, "-p", render_transcript(messages, 100000), "--print-timeout", "14m"] + (["--model", name] if name else [])
+            code, text = run_in_pty(argv, work, 900)
+            err, text = (text, "") if code else ("", text.strip())
+    except subprocess.TimeoutExpired:
+        raise RuntimeError("%s no respondió en 15 minutos." % info["herramienta"])
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    if code != 0 or not text:
+        detail = (err or text or "").strip().splitlines()
+        detail = " ".join(detail[-3:])[:300]
+        low = detail.lower()
+        if any(k in low for k in ("login", "log in", "logged", "auth", "credential", "sign in", "unauthor", "401")):
+            raise RuntimeError("%s: no has iniciado sesión o la sesión caducó. Entra con:  %s   (%s)" % (info["nombre"], login, detail))
+        if any(k in low for k in ("limit", "quota", "429", "usage")):
+            raise RuntimeError("%s: has alcanzado el límite de uso de tu plan. %s" % (info["nombre"], detail))
+        raise RuntimeError("%s falló (código %s): %s" % (info["herramienta"], code, detail or "sin respuesta"))
+    usage_note(prov, tokens)
+    return text, tokens, time.time() - started
+
+
 class LabStop(Exception):
     pass
 
@@ -1530,6 +1725,8 @@ def lab_file(state, rel):
 
 def lab_model(spec, url=""):
     provider, _, name = (spec or "").partition(":")
+    if provider in CUENTAS:
+        return {"proveedor": provider, "url": "", "modelo": name or "predeterminado", "env": "", "limite_dia": 0, "cli": True}
     if provider not in LAB_PROVIDERS:
         provider, name = "url", spec
     _, base, key_env, default, rpd = LAB_PROVIDERS[provider]
@@ -1546,6 +1743,9 @@ def model_key(model):
 
 
 def key_where(provider):
+    if provider in CUENTAS:
+        st = account_status(provider)
+        return "sesión " + st["sesion"] if st["instalado"] else ""
     env = LAB_PROVIDERS[provider][2]
     if not env:
         return "local"
@@ -1593,6 +1793,8 @@ def usage_note(provider, tokens):
 
 
 def lab_chat(model, key, messages):
+    if model.get("cli"):
+        return cli_chat(model, messages)
     body = json.dumps({"model": model["modelo"], "messages": messages, "temperature": 0.2, "stream": False}).encode("utf-8")
     headers = {"Content-Type": "application/json"}
     if key:
@@ -1623,8 +1825,51 @@ def lab_chat(model, key, messages):
                 raise RuntimeError(model_not_found(model, key))
             raise RuntimeError("HTTP %d del modelo: %s" % (exc.code, detail))
         except urllib.error.URLError as exc:
+            if not model["env"] and model["proveedor"] != "url":
+                raise RuntimeError(local_down_message(model))
             raise RuntimeError("Sin respuesta de %s: %s" % (model["url"], exc.reason))
     raise RuntimeError("El proveedor sigue limitando las peticiones.")
+
+
+def local_up(model, timeout=1.5):
+    try:
+        with urllib.request.urlopen(model["url"] + "/models", timeout=timeout):
+            return True
+    except Exception:
+        return False
+
+
+def local_fix(model):
+    """(motivo, comando) para dejar listo un runtime local. El comando lo ejecuta la persona en su terminal."""
+    prov, name = model["proveedor"], model["modelo"] or "qwen2.5-coder:7b"
+    if prov == "lmstudio":
+        return "LM Studio no tiene el servidor local activo.", "lms server start"
+    if prov == "llamacpp":
+        return "llama.cpp no tiene el servidor activo.", "llama-server -m RUTA/AL/MODELO.gguf --port 8080"
+    if prov != "ollama":
+        return "", ""
+    pull = "ollama pull %s" % shlex.quote(name)
+    if not shutil.which("ollama"):
+        pm, _ = package_manager()
+        if pm == "pacman":
+            vendors = gpu_vendors()
+            pkg = "ollama-cuda" if "nvidia" in vendors else "ollama-rocm" if "amd" in vendors else "ollama"
+            return "Ollama no está instalado.", "sudo pacman -S --needed %s && sudo systemctl enable --now ollama && sleep 2 && %s" % (pkg, pull)
+        return "Ollama no está instalado.", "curl -fsSL https://ollama.com/install.sh | sh && %s" % pull
+    has_unit = shutil.which("systemctl") and os.path.isdir("/run/systemd/system") and \
+        subprocess.run(["systemctl", "cat", "ollama"], capture_output=True).returncode == 0
+    if has_unit:
+        return "Ollama está instalado pero no está en marcha.", "sudo systemctl enable --now ollama && sleep 2 && %s" % pull
+    return "Ollama está instalado pero no está en marcha.", "(ollama serve >/dev/null 2>&1 &) && sleep 2 && %s" % pull
+
+
+def local_down_message(model):
+    reason, cmd = local_fix(model)
+    name = LAB_PROVIDERS[model["proveedor"]][0]
+    msg = "Sin respuesta de %s (%s). %s" % (name, model["url"], reason)
+    if cmd:
+        msg += "  Ejecuta en tu terminal:  %s" % cmd
+    return msg + "  O usa tu cuenta sin API (/entrar chatgpt · claude · google · copilot) o una IA en la nube con capa gratuita (/modelo groq:openai/gpt-oss-120b y /clave groq); en la app, todo está en IAs."
 
 
 def model_not_found(model, key):
@@ -2205,6 +2450,7 @@ SESSION_HELP = [
     ("/ias", "IAs: proveedor, modelo, claves, límites y uso de hoy"),
     ("/modelo [proveedor:modelo]", "ver o cambiar el modelo de la sesión"),
     ("/clave PROVEEDOR", "guardar la clave de un proveedor (llavero del sistema)"),
+    ("/entrar chatgpt|claude|google|copilot", "usar una IA con tu cuenta, sin API (instala la CLI oficial e inicia sesión)"),
     ("/accesos", "accesos concedidos en esta sesión"),
     ("/permitir ACCESO", "conceder: red, git, github, ssh, gpu, pantalla, sonido, usb, camara, ro:RUTA, rw:RUTA, env:VAR, app:ID, perfil:NOMBRE, host"),
     ("/quitar ACCESO", "retirar un acceso"),
@@ -2267,8 +2513,8 @@ def session_welcome(cfg, ctx, bridge_on):
         paint("Í C A R O", ORANGE, True) + paint("  v" + VERSION, DIM),
         paint("terminal de IA", AMBER),
         "",
-        paint("IA       ", ORANGE, True) + paint("%s · %s" % (LAB_PROVIDERS[m["proveedor"]][0], m["modelo"]), BONE),
-        paint("CLAVE    ", ORANGE, True) + paint(key_where(m["proveedor"]) or "falta", BONE if key_where(m["proveedor"]) else RED),
+        paint("IA       ", ORANGE, True) + paint("%s · %s" % (provider_label(m["proveedor"]), m["modelo"]), BONE),
+        paint("CUENTA   " if m.get("cli") else "CLAVE    ", ORANGE, True) + paint(key_where(m["proveedor"]) or "falta", BONE if key_where(m["proveedor"]) else RED),
         paint("CARPETA  ", ORANGE, True) + paint(ctx["carpeta"].replace(os.path.expanduser("~"), "~"), BONE),
         paint("SANDBOX  ", ORANGE, True) + paint("%s · %s" % (cfg["backend"], "sin red" if "red" not in expand_access(ctx["accesos"]) else "con red"), BONE),
         paint("APROBAR  ", ORANGE, True) + paint(LAB_APROBAR[ctx["aprobar"]], BONE),
@@ -2356,11 +2602,19 @@ def session_command(cfg, ctx, messages, line):
             mark = r["proveedor"] == ctx["modelo"]["proveedor"]
             say("  " + paint(("● " if mark else "  ") + r["nombre"].ljust(12), ORANGE if mark else BONE, mark) + paint(r["modelo"][:26].ljust(28), BONE)
                 + paint((r["clave"] or "—").ljust(10), BONE if r["clave"] else DIM) + paint(today.ljust(14), DIM) + paint(r["estado"] or "", DIM))
+        say("  " + paint("CON TU CUENTA (sin API)".ljust(40) + "SESIÓN".ljust(14) + "HOY", DIM))
+        for r in accounts_ai_info():
+            mark = r["proveedor"] == ctx["modelo"]["proveedor"]
+            state = r["sesion"] if r["instalado"] else "no instalado"
+            say("  " + paint(("● " if mark else "  ") + r["nombre"].ljust(38), ORANGE if mark else BONE, mark)
+                + paint(state.ljust(14), BONE if state == "iniciada" else DIM) + paint(str(r["hoy"]["n"]), DIM))
+        say("  Usar: /modelo cuenta-chatgpt (o cuenta-claude, cuenta-google, cuenta-copilot) · iniciar sesión: /entrar NOMBRE", DIM)
         say("  Sesión: %s tokens · última respuesta %.1f s" % (fmt_tokens(ctx.get("tokens", 0)), ctx.get("latencia") or 0), DIM)
     elif cmd == "modelo":
         if not arg:
             say("  %s · %s · %s" % (ctx["modelo"]["proveedor"], ctx["modelo"]["modelo"], ctx["modelo"]["url"]), BONE)
             say("  Cambiar: /modelo proveedor:modelo  (" + ", ".join(k for k in LAB_PROVIDERS if k != "url") + ")", DIM)
+            say("  Con tu cuenta, sin API: /modelo " + " · /modelo ".join(CUENTAS) + "   (iniciar sesión: /entrar)", DIM)
             return
         try:
             ctx["modelo"] = lab_model(arg, cfg["lab"].get("url", "") if arg.startswith("url:") else "")
@@ -2370,6 +2624,26 @@ def session_command(cfg, ctx, messages, line):
         cfg["sesion"]["modelo"] = arg
         save_config(cfg)
         say("  ✓ Modelo: %s · %s" % (ctx["modelo"]["proveedor"], ctx["modelo"]["modelo"]), ORANGE, True)
+    elif cmd == "entrar":
+        prov = arg if arg.startswith("cuenta-") else ("cuenta-" + arg if arg else ctx["modelo"]["proveedor"])
+        if prov not in CUENTAS:
+            say("  Uso: /entrar chatgpt · claude · google · copilot", DIM)
+            return
+        info = CUENTAS[prov]
+        install, login = account_commands(prov)
+        if not cli_path(info["bin"]):
+            say("  %s no está instalado. Comando:  %s" % (info["herramienta"], install), AMBER)
+            if not ask_yes("¿Instalarlo ahora en esta terminal?", True):
+                return
+            subprocess.run(install, shell=True)
+        say("  " + info["entrar_nota"], DIM)
+        subprocess.run([cli_path(info["bin"]) or info["bin"]] + login.split()[1:])
+        st = account_status(prov)
+        say("  %s: sesión %s" % (info["nombre"], st["sesion"]), ORANGE if st["sesion"] != "no iniciada" else RED, True)
+        if ctx["modelo"]["proveedor"] != prov and ask_yes("¿Usar %s en esta sesión?" % info["nombre"], True):
+            ctx["modelo"] = lab_model(prov)
+            cfg["sesion"]["modelo"] = prov
+            save_config(cfg)
     elif cmd == "clave":
         prov = arg or ctx["modelo"]["proveedor"]
         if prov not in LAB_PROVIDERS or not LAB_PROVIDERS[prov][2]:
@@ -2810,11 +3084,14 @@ def app_get(cfg, path, q, runner, beat):
         user = getpass.getuser()
         return {"version": VERSION, "usuario": user, "equipo": socket.gethostname(), "sistema": [list(r) for r in system_info()],
                 "aviso": cfg.get("aviso") == AVISO_VERSION, "aviso_texto": AVISO, "motor": cfg["backend"], "motor_ok": shutil.which(ENGINE_BIN[cfg["backend"]]) is not None,
-                "lab": cfg["lab"], "proveedores": {k: {"nombre": v[0], "modelo": v[3]} for k, v in LAB_PROVIDERS.items()},
+                "lab": cfg["lab"], "proveedores": dict({k: {"nombre": v[0], "modelo": v[3]} for k, v in LAB_PROVIDERS.items()},
+                                                       **{k: {"nombre": v["nombre"], "modelo": "", "cuenta": True} for k, v in CUENTAS.items()}),
                 "aprobar": LAB_APROBAR, "accesos": [list(a) for a in LAB_ACCESOS], "llavero": bool(_secret_tool()), "ocupado": runner.busy(),
                 "puente": service_active(), "casa": os.path.expanduser("~")}
     if path == "/api/ias":
         return {"ias": ias_info()}
+    if path == "/api/ias-cuenta":
+        return {"cuentas": accounts_ai_info()}
     if path == "/api/apps":
         return {"apps": installed_apps()}
     if path == "/api/cuentas":
@@ -2885,6 +3162,9 @@ def app_post(cfg, path, body, runner):
         return {"ok": True, "donde": secret_set("proveedor:" + prov, value)}
     if path == "/api/ia/probar":
         model = lab_model(body.get("modelo", ""), body.get("url", ""))
+        if model.get("cli"):
+            text, tokens, latency = cli_chat(model, [{"role": "user", "content": "Responde solo: ok"}])
+            return {"ok": True, "respuesta": text.strip()[:200], "tokens": tokens, "latencia": round(latency, 2), "modelo": provider_label(model["proveedor"])}
         text, tokens, latency = lab_chat(model, model_key(model), [{"role": "user", "content": "Responde solo: ok"}])
         return {"ok": True, "respuesta": text.strip()[:200], "tokens": tokens, "latencia": round(latency, 2), "modelo": model["modelo"]}
     if path == "/api/perfil":
@@ -2984,7 +3264,7 @@ def app_post(cfg, path, body, runner):
 TERMINALS = ["konsole", "gnome-terminal", "kgx", "ptyxis", "xfce4-terminal", "ghostty", "alacritty", "kitty", "foot", "wezterm", "lxterminal", "xterm"]
 
 
-def open_terminal(folder, args=("sesion",)):
+def open_terminal(folder, args=("sesion",), command=None):
     desktop = (os.environ.get("XDG_CURRENT_DESKTOP") or "").upper()
     order = TERMINALS[:]
     first = {"KDE": "konsole", "GNOME": "kgx", "XFCE": "xfce4-terminal"}.get(desktop.split(":")[-1] if desktop else "", "")
@@ -3002,7 +3282,8 @@ def open_terminal(folder, args=("sesion",)):
                 "xfce4-terminal": [term, "--working-directory", folder, "-x"], "wezterm": [term, "start", "--cwd", folder, "--"],
                 "kitty": [term, "--directory", folder], "alacritty": [term, "--working-directory", folder, "-e"],
                 "foot": [term, "--working-directory", folder]}.get(name, [term, "-e"])
-        subprocess.Popen(argv + [sys.executable, SELF_PATH] + list(args), cwd=folder, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        tail = ["bash", "-c", command + '; echo; read -rp "Pulsa Enter para cerrar esta ventana… " _'] if command else [sys.executable, SELF_PATH] + list(args)
+        subprocess.Popen(argv + tail, cwd=folder, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
         return name
     raise ValueError("No encontré un emulador de terminal (instala konsole, gnome-terminal, alacritty, kitty…).")
 
