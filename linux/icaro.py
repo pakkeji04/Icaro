@@ -3,7 +3,7 @@ import argparse, difflib, getpass, glob, grp, hashlib, hmac, json, os, platform,
 import subprocess, sys, tempfile, textwrap, threading, time, urllib.error, urllib.parse, urllib.request, zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "2.8"
+VERSION = "3.1"
 CONFIG_DIR = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "icaro")
 CONFIG_PATH = os.path.join(CONFIG_DIR, "config.json")
 SELF_PATH = os.path.abspath(__file__)
@@ -46,11 +46,9 @@ def say(text="", fg=None, bold=False):
 
 AVISO_VERSION = 1
 AVISO = [
-    "Las IAs pueden equivocarse: escribir código incorrecto, borrar o sobrescribir archivos,",
-    "ejecutar comandos dañinos, publicar contenido o usar tus cuentas de formas que no esperas.",
-    "Revisar cada cambio antes de aplicarlo y decidir qué acceso das a las IAs a tu equipo,",
-    "a tus archivos, a tus aplicaciones y a tus cuentas es responsabilidad exclusivamente tuya.",
-    "Proyecto Ícaro se ofrece tal cual, sin garantías de ningún tipo.",
+    "Las IAs pueden cometer errores, modificar archivos o ejecutar comandos no deseados.",
+    "Revisar cada cambio y elegir qué accesos concedes es responsabilidad tuya.",
+    "Proyecto Ícaro se ofrece tal cual, sin garantías.",
 ]
 
 
@@ -777,8 +775,6 @@ def make_handler(cfg):
                     return self.reply(400, {"error": str(exc)})
             if self.path == "/lab/estado":
                 return self.reply(200, lab_public(lab_load()))
-            if self.path == "/ia/cuentas":
-                return self.reply(200, {"cuentas": accounts_ai_info()})
             if self.path.startswith("/lab/archivo?"):
                 query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
                 try:
@@ -797,21 +793,6 @@ def make_handler(cfg):
                 return
             try:
                 body = self.read_json()
-                if self.path == "/ia/chat":
-                    prov = str(body.get("proveedor") or "")
-                    if prov not in CUENTAS:
-                        return self.reply(400, {"error": "Proveedor de cuenta desconocido."})
-                    system, user = str(body.get("system") or ""), str(body.get("user") or "")
-                    if not user or len(system) + len(user) > 600000:
-                        return self.reply(400, {"error": "Mensaje vacío o demasiado largo."})
-                    model = lab_model(prov + ":" + re.sub(r"[^\w.:/@-]", "", str(body.get("modelo") or ""))[:80])
-                    messages = ([{"role": "system", "content": system}] if system else []) + [{"role": "user", "content": user}]
-                    try:
-                        with CLI_SLOTS:
-                            text, tokens, latency = cli_chat(model, messages, agente=False)
-                    except AccountLimit as exc:
-                        return self.reply(429, {"error": str(exc)})
-                    return self.reply(200, {"texto": text, "tokens": tokens, "latencia": round(latency, 2)})
                 if self.path == "/project/read":
                     if not cfg["copy_repo"]:
                         return self.reply(403, {"error": "El permiso 'r' (copiar repositorio) está desactivado."})
@@ -1281,9 +1262,259 @@ def accounts_ai_info():
     return out
 
 
+RED_PATH = os.path.join(CONFIG_DIR, "red.json")
+RED_TIPOS = {
+    "ollama": ("Ollama", 11434), "lmstudio": ("LM Studio", 1234), "llamacpp": ("llama.cpp", 8080),
+    "vllm": ("vLLM", 8000), "jan": ("Jan", 1337), "kobold": ("KoboldCpp", 5001), "openai": ("Compatible con OpenAI", 0),
+}
+RED_NOMBRE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,31}$")
+RED_CGNAT = None
+
+
+def red_load():
+    try:
+        with open(RED_PATH, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, ValueError):
+        data = {}
+    if not isinstance(data.get("servidores"), dict):
+        data["servidores"] = {}
+    return data
+
+
+def red_save(data):
+    os.makedirs(CONFIG_DIR, mode=0o700, exist_ok=True)
+    tmp = RED_PATH + ".tmp"
+    with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as fh:
+        json.dump(data, fh, ensure_ascii=False, indent=1)
+    os.replace(tmp, RED_PATH)
+
+
+def red_ip_local(ip):
+    """IPs de la red de casa/oficina: privadas, loopback, link-local y 100.64/10 (Tailscale, Headscale)."""
+    global RED_CGNAT
+    import ipaddress
+    if RED_CGNAT is None:
+        RED_CGNAT = ipaddress.ip_network("100.64.0.0/10")
+    try:
+        addr = ipaddress.ip_address(ip)
+    except ValueError:
+        return False
+    return addr.is_private or addr.is_loopback or addr.is_link_local or (addr.version == 4 and addr in RED_CGNAT)
+
+
+def red_url(url, tipo=""):
+    """Normaliza «192.168.1.50», «pc.local:11434» o «http://host:puerto/v1» a http(s)://host:puerto/v1."""
+    raw = (url or "").strip()
+    if not raw:
+        raise ValueError("Escribe la dirección del equipo (ej. 192.168.1.50 o pc-salon.local).")
+    if "://" not in raw:
+        raw = "http://" + raw
+    parts = urllib.parse.urlsplit(raw)
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        raise ValueError("Dirección no válida: " + url)
+    port = parts.port or RED_TIPOS.get(tipo, ("", 0))[1] or (443 if parts.scheme == "https" else 80)
+    host = parts.hostname if ":" not in parts.hostname else "[%s]" % parts.hostname
+    path = parts.path.rstrip("/") or "/v1"
+    return "%s://%s:%d%s" % (parts.scheme, host, port, path)
+
+
+def red_check_host(url):
+    host = urllib.parse.urlsplit(url).hostname or ""
+    try:
+        infos = socket.getaddrinfo(host, None, proto=socket.IPPROTO_TCP)
+    except (socket.gaierror, UnicodeError):
+        raise ValueError("No se encuentra el equipo «%s» en la red. Prueba con su IP (ip -4 addr en ese equipo)." % host)
+    ips = sorted({i[4][0] for i in infos})
+    if not all(red_ip_local(ip) for ip in ips):
+        raise ValueError("«%s» (%s) no es una dirección de tu red local. Para servidores en internet usa el proveedor «Servidor propio»." % (host, ", ".join(ips)))
+    return ips
+
+
+def red_probe(url, key="", timeout=1.5):
+    started = time.time()
+    req = urllib.request.Request(url.rstrip("/") + "/models", headers={"Authorization": "Bearer " + key} if key else {})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as res:
+            data = json.load(res)
+        ids = [m.get("id") for m in (data.get("data") or []) if isinstance(m, dict) and m.get("id")]
+        return {"ok": True, "modelos": ids[:60], "latencia": round(time.time() - started, 2), "error": ""}
+    except urllib.error.HTTPError as exc:
+        msg = "pide clave (HTTP %d)" % exc.code if exc.code in (401, 403) else "HTTP %d" % exc.code
+        return {"ok": False, "modelos": [], "latencia": 0, "error": msg}
+    except (urllib.error.URLError, OSError, ValueError) as exc:
+        return {"ok": False, "modelos": [], "latencia": 0, "error": str(getattr(exc, "reason", exc))[:120]}
+
+
+def red_key(nombre):
+    return secret_get("red:" + nombre) if nombre else ""
+
+
+def red_add(nombre, url, tipo="", modelo="", clave=None):
+    nombre = (nombre or "").strip().lower()
+    if not RED_NOMBRE.match(nombre):
+        raise ValueError("Nombre: minúsculas, números, guion o guion bajo (ej. pc-salon).")
+    tipo = tipo if tipo in RED_TIPOS else "openai"
+    url = red_url(url, tipo)
+    red_check_host(url)
+    data = red_load()
+    data["servidores"][nombre] = {"url": url, "tipo": tipo, "modelo": str(modelo or "").strip()[:120], "creado": data["servidores"].get(nombre, {}).get("creado") or time.time()}
+    red_save(data)
+    where = ""
+    if clave is not None:
+        if str(clave).strip():
+            where = secret_set("red:" + nombre, str(clave).strip())
+        else:
+            secret_del("red:" + nombre)
+    return dict(data["servidores"][nombre], nombre=nombre, clave=where or ("sí" if red_key(nombre) else ""))
+
+
+def red_remove(nombre):
+    data = red_load()
+    if data["servidores"].pop(nombre, None) is None:
+        raise ValueError("No existe el servidor «%s»." % nombre)
+    red_save(data)
+    secret_del("red:" + nombre)
+
+
+def red_info(check=True, timeout=0.9):
+    rows = []
+    for nombre, srv in sorted(red_load()["servidores"].items()):
+        rows.append({"nombre": nombre, "url": srv["url"], "tipo": srv.get("tipo", "openai"), "tipo_nombre": RED_TIPOS.get(srv.get("tipo"), ("?",))[0],
+                     "modelo": srv.get("modelo", ""), "clave": bool(red_key(nombre)), "estado": "", "modelos": [], "latencia": 0, "error": ""})
+    if check and rows:
+        def work(row):
+            res = red_probe(row["url"], red_key(row["nombre"]), timeout)
+            row.update(estado="activo" if res["ok"] else "no responde", modelos=res["modelos"], latencia=res["latencia"], error=res["error"])
+            if res["ok"] and not row["modelo"] and res["modelos"]:
+                row["modelo"] = res["modelos"][0]
+        threads = [threading.Thread(target=work, args=(r,), daemon=True) for r in rows]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(timeout + 1)
+    return rows
+
+
+def red_interfaces():
+    """[(ip, red /24)] de las interfaces IPv4 de la red local de este equipo."""
+    import ipaddress
+    found = []
+    try:
+        out = subprocess.run(["ip", "-4", "-o", "addr", "show", "scope", "global"], capture_output=True, text=True, timeout=3).stdout
+        for m in re.finditer(r"inet (\d+\.\d+\.\d+\.\d+)/(\d+)", out):
+            found.append(m.group(1))
+    except (OSError, subprocess.SubprocessError):
+        pass
+    if not found:
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sk:
+                sk.connect(("10.255.255.255", 1))
+                found.append(sk.getsockname()[0])
+        except OSError:
+            pass
+    out, seen = [], set()
+    for ip in found:
+        net = ipaddress.ip_network(ip + "/24", strict=False)
+        if red_ip_local(ip) and not ipaddress.ip_address(ip).is_loopback and str(net) not in seen:
+            seen.add(str(net))
+            out.append((ip, str(net)))
+    return out[:3]
+
+
+def red_scan(timeout=0.4, workers=96):
+    """Busca servidores de IA compatibles con OpenAI en la /24 de cada interfaz local (solo redes privadas)."""
+    import ipaddress
+    nets = red_interfaces()
+    ports = sorted({p for _, p in RED_TIPOS.values() if p})
+    by_port = {p: k for k, (_, p) in RED_TIPOS.items() if p}
+    targets = []
+    for own, net in nets:
+        for host in ipaddress.ip_network(net).hosts():
+            for port in ports:
+                targets.append((str(host), port))
+    for port in ports:
+        targets.append(("127.0.0.1", port))
+    open_ports, lock, idx = [], threading.Lock(), [0]
+
+    def worker():
+        while True:
+            with lock:
+                if idx[0] >= len(targets):
+                    return
+                host, port = targets[idx[0]]
+                idx[0] += 1
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sk:
+                sk.settimeout(timeout)
+                if sk.connect_ex((host, port)) == 0:
+                    with lock:
+                        open_ports.append((host, port))
+    threads = [threading.Thread(target=worker, daemon=True) for _ in range(min(workers, len(targets)) or 1)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    saved = {srv["url"]: n for n, srv in red_load()["servidores"].items()}
+    own_ips = {ip for ip, _ in nets}
+    local_ports = {p for h, p in open_ports if h == "127.0.0.1"}
+    open_ports = [(h, p) for h, p in open_ports if not (h in own_ips and p in local_ports)]
+    found = []
+    for host, port in sorted(open_ports, key=lambda hp: (tuple(int(x) for x in hp[0].split(".")), hp[1])):
+        url = "http://%s:%d/v1" % (host, port)
+        res = red_probe(url, timeout=1.5)
+        if not res["ok"] and "clave" not in res["error"]:
+            continue
+        tipo = by_port.get(port, "openai")
+        local = host == "127.0.0.1" or host in own_ips
+        found.append({"host": host, "puerto": port, "url": url, "tipo": tipo, "tipo_nombre": RED_TIPOS[tipo][0], "modelos": res["modelos"],
+                      "error": res["error"], "este_equipo": local, "guardado": saved.get(url, ""),
+                      "sugerido": ("este-" if local else "") + tipo + ("" if local else "-" + host.split(".")[-1])})
+    return {"redes": [n for _, n in nets], "ips": sorted(own_ips), "encontrados": found}
+
+
+def red_share_hint():
+    """Comandos para que OTROS equipos de tu red usen los modelos de este equipo."""
+    nets = red_interfaces()
+    ip = nets[0][0] if nets else "IP-DE-ESTE-EQUIPO"
+    net = nets[0][1] if nets else "192.168.1.0/24"
+    fw = "sudo ufw allow from %s to any port %%d proto tcp" % net if shutil.which("ufw") else \
+        "sudo firewall-cmd --permanent --add-rich-rule='rule family=ipv4 source address=%s port port=%%d protocol=tcp accept' && sudo firewall-cmd --reload" % net if shutil.which("firewall-cmd") else ""
+    ollama = ("sudo mkdir -p /etc/systemd/system/ollama.service.d && printf '[Service]\\nEnvironment=\"OLLAMA_HOST=0.0.0.0:11434\"\\n' | "
+              "sudo tee /etc/systemd/system/ollama.service.d/red.conf >/dev/null && sudo systemctl daemon-reload && sudo systemctl restart ollama")
+    return {
+        "ip": ip, "red": net,
+        "pasos": [
+            {"tipo": "ollama", "nombre": "Ollama", "comando": ollama + ((" && " + fw % 11434) if fw else ""), "url": "http://%s:11434/v1" % ip,
+             "nota": "Ollama no tiene contraseña: cualquiera en tu red podrá usarlo." + (" El cortafuegos limita el acceso a %s." % net if fw else " Úsalo solo en redes de confianza.")},
+            {"tipo": "llamacpp", "nombre": "llama.cpp", "comando": "llama-server -m RUTA/AL/MODELO.gguf --host 0.0.0.0 --port 8080 --api-key %s" % secrets.token_urlsafe(12)
+             + ((" & " + fw % 8080) if fw else ""), "url": "http://%s:8080/v1" % ip, "nota": "Usa la misma --api-key como clave en el otro equipo."},
+            {"tipo": "lmstudio", "nombre": "LM Studio", "comando": "", "url": "http://%s:1234/v1" % ip,
+             "nota": "En LM Studio: Developer → Settings → activa «Serve on Local Network» y arranca el servidor."},
+        ],
+    }
+
+
+def red_down_message(model):
+    srv = model.get("servidor", "")
+    return ("Sin respuesta de «%s» (%s). Comprueba que ese equipo está encendido y en tu red, que el servidor escucha en 0.0.0.0 "
+            "(Ollama: OLLAMA_HOST=0.0.0.0) y que el cortafuegos permite el puerto. En la app: IAs → Red local → Probar." % (srv, model["url"]))
+
+
+def split_spec(spec):
+    """'red:pc:qwen' → ('red:pc', 'qwen'); 'ollama:qwen:7b' → ('ollama', 'qwen:7b')."""
+    spec = spec or ""
+    if spec.startswith("red:"):
+        _, srv, rest = (spec.split(":", 2) + ["", ""])[:3]
+        return "red:" + srv, rest
+    prov, _, rest = spec.partition(":")
+    return prov, rest
+
+
 def provider_label(provider):
     if provider in CUENTAS:
         return CUENTAS[provider]["nombre"]
+    if provider == "red" or provider.startswith("red:"):
+        return "Red local" + (" · " + provider[4:] if provider.startswith("red:") else "")
     return LAB_PROVIDERS.get(provider, (provider,))[0]
 
 
@@ -1755,6 +1986,12 @@ def lab_model(spec, url=""):
     provider, _, name = (spec or "").partition(":")
     if provider in CUENTAS:
         return {"proveedor": provider, "url": "", "modelo": name or "predeterminado", "env": "", "limite_dia": 0, "cli": True}
+    if provider == "red":
+        srv_name, _, model_name = name.partition(":")
+        srv = red_load()["servidores"].get(srv_name)
+        if not srv:
+            raise RuntimeError("No hay ningún equipo de red llamado «%s». Añádelo en la app (IAs → Red local) o con: icaro red añadir NOMBRE DIRECCIÓN" % srv_name)
+        return {"proveedor": "red", "servidor": srv_name, "url": srv["url"], "modelo": model_name or srv.get("modelo") or "", "env": "", "limite_dia": 0, "red": True}
     if provider not in LAB_PROVIDERS:
         provider, name = "url", spec
     _, base, key_env, default, rpd = LAB_PROVIDERS[provider]
@@ -1765,6 +2002,8 @@ def lab_model(spec, url=""):
 
 
 def model_key(model):
+    if model.get("red"):
+        return red_key(model.get("servidor", ""))
     if not model["env"]:
         return ""
     return os.environ.get(model["env"], "") or secret_get("proveedor:" + model["proveedor"]) or _keys_file().get(model["proveedor"], "")
@@ -1837,7 +2076,7 @@ def lab_chat(model, key, messages):
                 data = json.load(res)
             text = ((data.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
             tokens = (data.get("usage") or {}).get("total_tokens") or 0
-            usage_note(model["proveedor"], tokens)
+            usage_note("red:" + model["servidor"] if model.get("red") else model["proveedor"], tokens)
             return text, tokens, time.time() - started
         except urllib.error.HTTPError as exc:
             detail = exc.read().decode("utf-8", errors="replace")[:400]
@@ -1853,6 +2092,8 @@ def lab_chat(model, key, messages):
                 raise RuntimeError(model_not_found(model, key))
             raise RuntimeError("HTTP %d del modelo: %s" % (exc.code, detail))
         except urllib.error.URLError as exc:
+            if model.get("red"):
+                raise RuntimeError(red_down_message(model))
             if not model["env"] and model["proveedor"] != "url":
                 raise RuntimeError(local_down_message(model))
             raise RuntimeError("Sin respuesta de %s: %s" % (model["url"], exc.reason))
@@ -1901,7 +2142,7 @@ def local_down_message(model):
 
 
 def model_not_found(model, key):
-    name = LAB_PROVIDERS[model["proveedor"]][0]
+    name = "«%s»" % model["servidor"] if model.get("red") else provider_label(model["proveedor"])
     ids = []
     try:
         req = urllib.request.Request(model["url"] + "/models", headers={"Authorization": "Bearer " + key} if key else {})
@@ -1912,9 +2153,11 @@ def model_not_found(model, key):
     msg = "El modelo «%s» no existe en %s (HTTP 404)." % (model["modelo"], name)
     if model["proveedor"] == "ollama":
         msg += " Descárgalo con:  ollama pull %s" % model["modelo"]
+    elif model.get("red"):
+        msg += " Descárgalo en ese equipo (Ollama: ollama pull %s)." % model["modelo"]
     if ids:
         msg += "  Disponibles: %s%s." % (", ".join(sorted(ids)[:10]), "…" if len(ids) > 10 else "")
-    return msg + "  Cámbialo con /modelo %s:MODELO (terminal) o en la app." % model["proveedor"]
+    return msg + "  Cámbialo con /modelo %s:MODELO (terminal) o en la app." % ("red:" + model["servidor"] if model.get("red") else model["proveedor"])
 
 
 def lab_parse(text):
@@ -2478,6 +2721,7 @@ SESSION_HELP = [
     ("/ias", "IAs: proveedor, modelo, claves, límites y uso de hoy"),
     ("/modelo [proveedor:modelo]", "ver o cambiar el modelo de la sesión"),
     ("/clave PROVEEDOR", "guardar la clave de un proveedor (llavero del sistema)"),
+    ("/red [buscar|añadir|quitar|compartir]", "IAs en otro equipo de tu red local (Ollama, LM Studio, llama.cpp, vLLM…)"),
     ("/entrar chatgpt|claude|google|copilot", "usar una IA con tu cuenta, sin API (instala la CLI oficial e inicia sesión)"),
     ("/accesos", "accesos concedidos en esta sesión"),
     ("/permitir ACCESO", "conceder: red, git, github, ssh, gpu, pantalla, sonido, usb, camara, ro:RUTA, rw:RUTA, env:VAR, app:ID, perfil:NOMBRE, host"),
@@ -2492,6 +2736,77 @@ SESSION_HELP = [
     ("/salir", "termina (también Ctrl+D)"),
     ("!comando", "ejecuta tú un comando en tu terminal; su salida se añade a la conversación"),
 ]
+
+
+def red_print_list():
+    rows = red_info()
+    if not rows:
+        say("  Sin equipos de red. Busca con:  icaro red buscar   ·   añade con:  icaro red añadir NOMBRE DIRECCIÓN [MODELO]", DIM)
+        return
+    say("  " + paint("NOMBRE".ljust(16) + "DIRECCIÓN".ljust(34) + "MODELO".ljust(26) + "ESTADO", DIM))
+    for r in rows:
+        ok = r["estado"] == "activo"
+        say("  " + paint(r["nombre"].ljust(16), ORANGE if ok else BONE, ok) + paint(r["url"][:32].ljust(34), BONE) + paint((r["modelo"] or "—")[:24].ljust(26), BONE)
+            + paint(r["estado"] + (" · %d modelos" % len(r["modelos"]) if ok else (" · " + r["error"] if r["error"] else "")), BONE if ok else DIM))
+    say("  Usar:  /modelo red:NOMBRE[:MODELO]   ·   icaro lab \"tarea\" --modelo red:NOMBRE:MODELO", DIM)
+
+
+def red_command(words):
+    """Comparte la lógica de /red (sesión) e  icaro red  (CLI). Devuelve 0/1."""
+    act = (words[0] if words else "lista").lower()
+    rest = words[1:]
+    try:
+        if act in ("lista", "ls", "ver"):
+            red_print_list()
+        elif act in ("buscar", "escanear", "scan"):
+            say("  Buscando servidores de IA en tu red local…", DIM)
+            res = red_scan()
+            say("  Redes: " + (", ".join(res["redes"]) or "ninguna privada detectada"), DIM)
+            if not res["encontrados"]:
+                say("  No encontré servidores. En el otro equipo, el servidor debe escuchar en 0.0.0.0 (icaro red compartir).", AMBER)
+            for f in res["encontrados"]:
+                say("  ● %-22s %-28s %s%s" % (f["url"], f["tipo_nombre"] + (" · este equipo" if f["este_equipo"] else ""),
+                                              ", ".join(f["modelos"][:3]) or f["error"], ("  (guardado como %s)" % f["guardado"]) if f["guardado"] else ""), BONE)
+                if not f["guardado"]:
+                    say("      icaro red añadir %s %s:%d%s" % (f["sugerido"], f["host"], f["puerto"], (" " + f["modelos"][0]) if f["modelos"] else ""), DIM)
+        elif act in ("añadir", "anadir", "agregar", "add"):
+            if len(rest) < 2:
+                say("  Uso: icaro red añadir NOMBRE DIRECCIÓN [MODELO]   (ej. icaro red añadir pc-salon 192.168.1.50:11434 qwen2.5-coder:7b)", RED)
+                return 1
+            port = urllib.parse.urlsplit(rest[1] if "://" in rest[1] else "http://" + rest[1]).port
+            tipo = next((k for k, (_, p) in RED_TIPOS.items() if p and p == port), "ollama" if not port else "openai")
+            clave = None
+            if sys.stdin.isatty() and ask_yes("¿El servidor pide clave (llama.cpp --api-key, vLLM, LiteLLM…)?", False):
+                clave = getpass.getpass(paint("  Clave (no se muestra): ", ORANGE)).strip()
+            srv = red_add(rest[0], rest[1], tipo, rest[2] if len(rest) > 2 else "", clave)
+            res = red_probe(srv["url"], red_key(srv["nombre"]), 3)
+            say("  ✓ Guardado: %s → %s" % (srv["nombre"], srv["url"]), ORANGE, True)
+            say(("  Responde · modelos: " + (", ".join(res["modelos"][:6]) or "—")) if res["ok"] else "  Aún no responde: " + res["error"], BONE if res["ok"] else AMBER)
+        elif act in ("quitar", "borrar", "rm"):
+            if not rest:
+                say("  Uso: icaro red quitar NOMBRE", RED)
+                return 1
+            red_remove(rest[0].lower())
+            say("  ✓ Quitado: " + rest[0], ORANGE, True)
+        elif act == "compartir":
+            hint = red_share_hint()
+            say("  Este equipo: %s  (red %s)" % (hint["ip"], hint["red"]), BONE, True)
+            for step in hint["pasos"]:
+                say("  " + step["nombre"], ORANGE, True)
+                if step["comando"]:
+                    say("    " + step["comando"], BONE)
+                say("    Otros equipos: icaro red añadir NOMBRE %s · %s" % (step["url"].rsplit("/v1", 1)[0].split("://", 1)[1], step["nota"]), DIM)
+        else:
+            say("  Acciones: lista · buscar · añadir NOMBRE DIRECCIÓN [MODELO] · quitar NOMBRE · compartir", DIM)
+            return 1
+    except (ValueError, RuntimeError, OSError) as exc:
+        say("  " + str(exc), RED)
+        return 1
+    return 0
+
+
+def cmd_red(words):
+    return red_command(words)
 
 
 def ias_info(check_local=True):
@@ -2517,7 +2832,7 @@ def session_status(ctx):
     m = ctx["modelo"]
     today = usage_today().get(m["proveedor"], {"n": 0, "tok": 0})
     limit = "/%d" % m["limite_dia"] if m.get("limite_dia") else ""
-    parts = [paint("●", ORANGE, True) + " " + paint("%s · %s" % (m["proveedor"], m["modelo"]), BONE, True),
+    parts = [paint("●", ORANGE, True) + " " + paint("%s · %s" % ("red:" + m["servidor"] if m.get("red") else m["proveedor"], m["modelo"]), BONE, True),
              paint("%d%s hoy" % (today["n"], limit), DIM), paint("%s tok" % fmt_tokens(ctx.get("tokens", 0)), DIM)]
     if ctx.get("latencia"):
         parts.append(paint("%.1f s" % ctx["latencia"], DIM))
@@ -2637,12 +2952,17 @@ def session_command(cfg, ctx, messages, line):
             say("  " + paint(("● " if mark else "  ") + r["nombre"].ljust(38), ORANGE if mark else BONE, mark)
                 + paint(state.ljust(14), BONE if state == "iniciada" else DIM) + paint(str(r["hoy"]["n"]), DIM))
         say("  Usar: /modelo cuenta-chatgpt (o cuenta-claude, cuenta-google, cuenta-copilot) · iniciar sesión: /entrar NOMBRE", DIM)
+        say("  " + paint("RED LOCAL", DIM))
+        red_print_list()
         say("  Sesión: %s tokens · última respuesta %.1f s" % (fmt_tokens(ctx.get("tokens", 0)), ctx.get("latencia") or 0), DIM)
+    elif cmd == "red":
+        red_command(arg.split())
     elif cmd == "modelo":
         if not arg:
             say("  %s · %s · %s" % (ctx["modelo"]["proveedor"], ctx["modelo"]["modelo"], ctx["modelo"]["url"]), BONE)
             say("  Cambiar: /modelo proveedor:modelo  (" + ", ".join(k for k in LAB_PROVIDERS if k != "url") + ")", DIM)
             say("  Con tu cuenta, sin API: /modelo " + " · /modelo ".join(CUENTAS) + "   (iniciar sesión: /entrar)", DIM)
+            say("  Otro equipo de tu red: /modelo red:NOMBRE[:MODELO]   (equipos: /red)", DIM)
             return
         try:
             ctx["modelo"] = lab_model(arg, cfg["lab"].get("url", "") if arg.startswith("url:") else "")
@@ -2961,6 +3281,571 @@ class AppUI:
         lab_save(ctx)
 
 
+
+ORQ_PRESETS = {
+    "video": {
+        "nombre": "App de video",
+        "prompt": "Editor de video ligero en navegador con línea de tiempo, recortes y exportación.",
+        "tasks": [
+            {"id": "v1", "title": "Arquitectura y estado", "file": "src/state.js", "category": "architecture", "weight": 25},
+            {"id": "v2", "title": "Motor de línea de tiempo", "file": "src/timeline.js", "category": "logic", "weight": 35},
+            {"id": "v3", "title": "Interfaz del editor", "file": "index.html", "category": "ui", "weight": 25},
+            {"id": "v4", "title": "Guía de uso", "file": "README.md", "category": "docs", "weight": 15},
+        ],
+    },
+    "web": {
+        "nombre": "Sitio web",
+        "prompt": "Sitio web responsive rápido con catálogo, filtros y tema oscuro.",
+        "tasks": [
+            {"id": "w1", "title": "Modelo de datos", "file": "data/items.json", "category": "architecture", "weight": 20},
+            {"id": "w2", "title": "Estructura HTML", "file": "index.html", "category": "ui", "weight": 30},
+            {"id": "w3", "title": "Estilos CSS", "file": "styles.css", "category": "ui", "weight": 20},
+            {"id": "w4", "title": "Filtros y búsqueda", "file": "app.js", "category": "logic", "weight": 30},
+        ],
+    },
+    "code": {
+        "nombre": "CLI Python",
+        "prompt": "Herramienta CLI en Python con comandos, configuración y pruebas con pytest.",
+        "tasks": [
+            {"id": "c1", "title": "Diseño de módulos", "file": "src/core.py", "category": "architecture", "weight": 30},
+            {"id": "c2", "title": "Interfaz CLI", "file": "src/cli.py", "category": "logic", "weight": 30},
+            {"id": "c3", "title": "Pruebas unitarias", "file": "tests/test_core.py", "category": "logic", "weight": 25},
+            {"id": "c4", "title": "Documentación", "file": "README.md", "category": "docs", "weight": 15},
+        ],
+    },
+    "study": {
+        "nombre": "Guía de estudio",
+        "prompt": "Guía interactiva de estudio con resumen, ejercicios y tarjetas de repaso.",
+        "tasks": [
+            {"id": "s1", "title": "Temario y estructura", "file": "temario.md", "category": "architecture", "weight": 25},
+            {"id": "s2", "title": "Resumen clave", "file": "resumen.md", "category": "docs", "weight": 25},
+            {"id": "s3", "title": "Ejercicios resueltos", "file": "ejercicios.md", "category": "logic", "weight": 25},
+            {"id": "s4", "title": "Tarjetas interactivas", "file": "tarjetas.html", "category": "ui", "weight": 25},
+        ],
+    },
+    "research": {
+        "nombre": "Investigación",
+        "prompt": "Informe técnico comparativo con metodología, datos y conclusiones.",
+        "tasks": [
+            {"id": "r1", "title": "Esquema y fuentes", "file": "esquema.md", "category": "architecture", "weight": 25},
+            {"id": "r2", "title": "Análisis de datos", "file": "analisis.py", "category": "logic", "weight": 35},
+            {"id": "r3", "title": "Informe final", "file": "informe.md", "category": "docs", "weight": 40},
+        ],
+    },
+    "sim": {
+        "nombre": "Simulación rápida",
+        "prompt": "Proyecto mínimo para probar orquestación, contratos y sandbox.",
+        "tasks": [
+            {"id": "m1", "title": "Módulo base", "file": "calc.py", "category": "architecture", "weight": 40},
+            {"id": "m2", "title": "Pruebas", "file": "test_calc.py", "category": "logic", "weight": 40},
+            {"id": "m3", "title": "Notas", "file": "README.md", "category": "docs", "weight": 20},
+        ],
+    },
+}
+
+ORQ_RECIPES = {
+    "gratis": {
+        "icaro": "receta", "version": 1, "nombre": "Gratis · Gemini + Ollama",
+        "estrategia": "specialty", "relevo": True, "carriles": 2, "parches": True,
+        "autocorregir": {"on": True, "max": 3, "agent": ""},
+        "agentes": [
+            {"kind": "cloud", "pid": "gemini", "skills": ["architecture", "docs"]},
+            {"kind": "local", "preset": "ollama", "model": "qwen2.5-coder:7b", "skills": ["logic", "ui", "docs"]},
+        ],
+    },
+    "rotacion": {
+        "icaro": "receta", "version": 1, "nombre": "Rotación · Gemini + OpenRouter + Groq",
+        "estrategia": "balanced", "relevo": True, "carriles": 3, "parches": True,
+        "autocorregir": {"on": True, "max": 2, "agent": ""},
+        "agentes": [
+            {"kind": "cloud", "pid": "gemini", "skills": ["architecture", "docs"]},
+            {"kind": "cloud", "pid": "openrouter", "skills": ["logic", "docs"]},
+            {"kind": "cloud", "pid": "groq", "skills": ["ui", "logic"]},
+        ],
+    },
+    "privacidad": {
+        "icaro": "receta", "version": 1, "nombre": "Privacidad local · Ollama + bwrap",
+        "estrategia": "local", "relevo": False, "carriles": 1, "parches": True,
+        "autocorregir": {"on": True, "max": 3, "agent": ""},
+        "agentes": [
+            {"kind": "local", "preset": "ollama", "model": "qwen2.5-coder:7b", "skills": ["architecture", "logic", "ui", "docs"]},
+        ],
+        "linux": {"backend": "bwrap", "permRead": True, "permWrite": True, "permExec": True, "permNoNet": True, "permOrch": False, "permConfirm": True},
+    },
+    "especialistas": {
+        "icaro": "receta", "version": 1, "nombre": "Especialistas · 4 APIs",
+        "estrategia": "specialty", "relevo": True, "carriles": 2, "parches": False,
+        "agentes": [
+            {"kind": "cloud", "pid": "gemini"}, {"kind": "cloud", "pid": "deepseek"},
+            {"kind": "cloud", "pid": "claude"}, {"kind": "cloud", "pid": "openai"},
+        ],
+    },
+}
+
+PATCH_SYSTEM = (
+    "Modifica archivos existentes usando bloques SEARCH/REPLACE:\n"
+    "<<<<<<< SEARCH\nlíneas exactas\n=======\nlíneas nuevas\n>>>>>>> REPLACE\n"
+    "Responde solo con bloques válidos."
+)
+PATCH_RE = re.compile(r"<{5,9} ?SEARCH[^\n]*\n([\s\S]*?)\n?={5,9}[^\n]*\n([\s\S]*?)\n?>{5,9} ?REPLACE[^\n]*")
+
+
+def clean_code_output(text):
+    t = re.sub(r"<think>[\s\S]*?</think>", "", text or "", flags=re.I).strip()
+    m = re.match(r"^```[\w.+-]*\n([\s\S]*?)\n```$", t)
+    return m.group(1) if m else t
+
+
+def parse_patch(text):
+    return [(m.group(1), m.group(2)) for m in PATCH_RE.finditer(text or "")]
+
+
+def _locate_patch(src, search):
+    idx = src.find(search)
+    if idx != -1:
+        return idx, idx + len(search)
+    src_lines = src.split("\n")
+    s_lines = search.split("\n")
+    if not s_lines:
+        return -1, -1
+    for trim in (lambda s: s.rstrip(), lambda s: s.strip()):
+        needle = [trim(l) for l in s_lines]
+        for i in range(len(src_lines) - len(needle) + 1):
+            if all(trim(src_lines[i + j]) == needle[j] for j in range(len(needle))):
+                start = sum(len(l) + 1 for l in src_lines[:i])
+                end = start + sum(len(l) + 1 for l in src_lines[i:i + len(needle)]) - 1
+                return start, end
+    return -1, -1
+
+
+def apply_patch(src, text):
+    crlf = "\r\n" in src
+    out = src.replace("\r\n", "\n")
+    blocks = parse_patch(text)
+    if not blocks:
+        return {"ok": False, "content": src, "applied": 0, "failed": 1}
+    applied = failed = 0
+    for search, replace in blocks:
+        s_norm = search.replace("\r\n", "\n")
+        r_norm = replace.replace("\r\n", "\n")
+        a, b = _locate_patch(out, s_norm)
+        if a == -1:
+            failed += 1
+        else:
+            out = out[:a] + r_norm + out[b:]
+            applied += 1
+    if crlf:
+        out = out.replace("\n", "\r\n")
+    return {"ok": applied > 0 and failed == 0, "content": out, "applied": applied, "failed": failed}
+
+
+def extract_contract(filename, src):
+    ext = os.path.splitext(filename)[1].lower().lstrip(".")
+    out, seen = [], set()
+
+    def add(sig):
+        sig = re.sub(r"\s+", " ", sig).strip()
+        if sig and sig not in seen and len(out) < 35:
+            seen.add(sig)
+            out.append(sig)
+
+    if ext in ("js", "mjs", "cjs", "ts", "tsx", "jsx"):
+        for m in re.finditer(r"^\s*export\s+(?:default\s+)?(?:async\s+)?(function|class|const|let|type|interface)\s+([\w$]+)", src, re.M):
+            add(f"export {m.group(1)} {m.group(2)}")
+        for m in re.finditer(r"^(?:async\s+)?function\s+([\w$]+\s*\([^)\n]{0,60}\))", src, re.M):
+            add(f"function {m.group(1)}")
+        for m in re.finditer(r"\.(get|post|put|patch|delete)\s*\(\s*['\"]([^'\"]+)", src):
+            add(f"{m.group(1).upper()} {m.group(2)}")
+    elif ext == "py":
+        for m in re.finditer(r"^(class\s+\w+(?:\([^)\n]{0,40}\))?|def\s+\w+\s*\([^)\n]{0,70}\))", src, re.M):
+            add(m.group(1))
+        for m in re.finditer(r"@\w+\.(get|post|put|delete|route)\s*\(\s*['\"]([^'\"]+)", src):
+            add(f"{m.group(1).upper()} {m.group(2)}")
+    elif ext in ("html", "htm"):
+        for m in re.finditer(r"<script[^>]*\ssrc=[\"']([^\"']+)", src, re.I):
+            add(f"script {m.group(1)}")
+        for m in re.finditer(r"\bid=[\"']([\w-]+)", src):
+            add(f"#{m.group(1)}")
+    elif ext == "json":
+        try:
+            data = json.loads(src)
+            if isinstance(data, dict):
+                for k in list(data.keys())[:25]:
+                    add(f"key {k}")
+        except ValueError:
+            pass
+    elif ext in ("go", "rs", "java", "kt", "cs"):
+        for m in re.finditer(r"^\s*(?:pub\s+|public\s+)?(?:async\s+)?(fn|func|class|struct|interface|enum)\s+(\w+)", src, re.M):
+            add(f"{m.group(1)} {m.group(2)}")
+    elif ext == "sql":
+        for m in re.finditer(r"CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?[`\"']?(\w+)", src, re.I):
+            add(f"TABLE {m.group(1)}")
+    return out
+
+
+def suspects_from(trace, files):
+    low = (trace or "").lower()
+    hits = []
+    for path in files:
+        base = os.path.basename(path).lower()
+        stem = os.path.splitext(base)[0]
+        if path.lower() in low or base in low or (len(stem) > 2 and re.search(r"\b" + re.escape(stem) + r"\b", low)):
+            hits.append(path)
+    return hits[:3] if hits else list(files.keys())[:2]
+
+
+def normalize_recipe(raw):
+    if not isinstance(raw, dict):
+        raise ValueError("Receta inválida.")
+    out = {
+        "icaro": "receta",
+        "version": 1,
+        "nombre": str(raw.get("nombre") or "Receta")[:80],
+        "estrategia": raw.get("estrategia") if raw.get("estrategia") in ("specialty", "local", "cost", "balanced", "manual") else "specialty",
+        "relevo": bool(raw.get("relevo", True)),
+        "carriles": max(1, min(int(raw.get("carriles") or 2), 4)),
+        "parches": bool(raw.get("parches", False)),
+        "autocorregir": {
+            "on": bool((raw.get("autocorregir") or {}).get("on", False)),
+            "max": max(1, min(int((raw.get("autocorregir") or {}).get("max") or 3), 10)),
+            "agent": str((raw.get("autocorregir") or {}).get("agent") or "")[:40],
+        },
+        "agentes": [],
+    }
+    for a in (raw.get("agentes") or [])[:8]:
+        if isinstance(a, dict):
+            item = {k: v for k, v in a.items() if k not in ("apiKey", "extraKeys", "key", "token")}
+            out["agentes"].append(item)
+    lx = raw.get("linux")
+    if isinstance(lx, dict):
+        out["linux"] = {k: v for k, v in lx.items() if k in ("backend", "cmd", "image", "permRead", "permWrite", "permExec", "permNoNet", "permOrch", "permConfirm")}
+    return out
+
+
+class OrqRunner:
+    def __init__(self, cfg):
+        self.cfg = cfg
+        self.lock = threading.Lock()
+        self.stop = threading.Event()
+        self.running = False
+        self.goal = ORQ_PRESETS["code"]["prompt"]
+        self.strategy = "specialty"
+        self.auto_relay = True
+        self.threads = 2
+        self.patch_mode = False
+        self.autofix = {"on": False, "max": 3, "agent": ""}
+        self.base_dir = ""
+        self.tasks = []
+        self.files = {}
+        self.contracts = {}
+        self.logs = []
+        self.last_test = None
+        self.last_digest = None
+        self.load_preset("code")
+
+    def log(self, text, level="info"):
+        with self.lock:
+            self.logs.append({"t": time.strftime("%H:%M:%S"), "texto": str(text), "nivel": level})
+            self.logs = self.logs[-120:]
+
+    def available_models(self):
+        models = []
+        for prov, info in CUENTAS.items():
+            st = account_status(prov)
+            if st["instalado"] and st["sesion"] != "no iniciada":
+                models.append({"id": prov, "nombre": info["nombre"], "kind": "cuenta", "skills": ["architecture", "logic", "ui", "docs"]})
+        for prov, (name, url, env_key, default_model, _) in LAB_PROVIDERS.items():
+            if prov == "url":
+                continue
+            if not env_key:
+                m = lab_model(f"{prov}:{default_model}")
+                if local_up(m, 0.4):
+                    models.append({"id": f"{prov}:{default_model}", "nombre": name, "kind": "local", "skills": ["logic", "ui", "docs"]})
+            elif model_key({"proveedor": prov, "env": env_key}):
+                skills = ["architecture", "docs"] if prov in ("gemini", "claude") else ["logic", "ui", "docs"]
+                models.append({"id": f"{prov}:{default_model}", "nombre": name, "kind": "cloud", "skills": skills})
+        for row in red_info(True, 0.6):
+            if row["estado"] == "activo" and row["modelo"]:
+                models.append({"id": "red:%s:%s" % (row["nombre"], row["modelo"]), "nombre": "%s (red)" % row["nombre"], "kind": "local", "skills": ["logic", "ui", "docs"]})
+        return models
+
+    def pick_agent(self, task, models, exclude=None):
+        exclude = set(exclude or [])
+        pool = [m for m in models if m["id"] not in exclude]
+        if not pool:
+            return None
+        if self.strategy == "manual" and task.get("agent_id"):
+            chosen = [m for m in pool if m["id"] == task["agent_id"]]
+            if chosen:
+                return chosen[0]
+        if self.strategy in ("local", "cost"):
+            order = {"local": 0, "cuenta": 1, "cloud": 2} if self.strategy == "cost" else {"local": 0}
+            return sorted(pool, key=lambda m: order.get(m["kind"], 3))[0]
+        if self.strategy in ("specialty", "manual"):
+            matched = [m for m in pool if task.get("category") in m.get("skills", [])]
+            if matched:
+                return matched[0]
+        stable = sum(ord(c) for c in str(task.get("id", "")))
+        return pool[stable % len(pool)]
+
+    def load_preset(self, key):
+        p = ORQ_PRESETS.get(key)
+        if not p:
+            raise ValueError("Plantilla desconocida.")
+        with self.lock:
+            self.goal = p["prompt"]
+            self.tasks = [dict(t, status="pending", progress=0, agent="", action="create", contract=[]) for t in p["tasks"]]
+            self.files = {}
+            self.contracts = {}
+            self.last_test = None
+            self.last_digest = None
+        self.log(f"Plantilla cargada: {p['nombre']}")
+
+    def normalize_weights(self):
+        if not self.tasks:
+            return
+        total = sum(max(1, int(t.get("weight") or 1)) for t in self.tasks)
+        acc = 0
+        for i, t in enumerate(self.tasks):
+            if i == len(self.tasks) - 1:
+                t["weight"] = max(1, 100 - acc)
+            else:
+                w = max(1, round(max(1, int(t.get("weight") or 1)) * 100 / total))
+                t["weight"] = w
+                acc += w
+
+    def _call_model(self, spec, system, user):
+        model = lab_model(spec)
+        messages = ([{"role": "system", "content": system}] if system else []) + [{"role": "user", "content": user}]
+        if model.get("cli"):
+            with CLI_SLOTS:
+                text, tokens, _ = cli_chat(model, messages, agente=False)
+            return text, tokens
+        text, tokens, _ = lab_chat(model, model_key(model), messages)
+        return text, tokens
+
+    def decompose(self, goal):
+        goal = (goal or "").strip() or self.goal
+        self.goal = goal
+        models = self.available_models()
+        base_tree = []
+        if self.patch_mode and self.base_dir and os.path.isdir(os.path.expanduser(self.base_dir)):
+            tree_res = project_tree(dict(self.cfg, project=self.base_dir))
+            base_tree = [f["path"] for f in tree_res.get("files", [])[:120]]
+        if models:
+            try:
+                sys_p = "Devuelve SOLO un JSON array de 3 a 6 tareas: [{\"title\":\"...\",\"file\":\"ruta\",\"category\":\"architecture|logic|ui|docs\",\"weight\":25,\"action\":\"create|edit\"}]. Los pesos deben sumar 100."
+                usr_p = f"Objetivo: {goal}" + ("\nArchivos existentes:\n" + "\n".join(base_tree) if base_tree else "")
+                planner = self.pick_agent({"id": "plan", "category": "architecture"}, models) or models[0]
+                raw, _ = self._call_model(planner["id"], sys_p, usr_p)
+                m = re.search(r"\[[\s\S]*\]", clean_code_output(raw))
+                if m:
+                    parsed = json.loads(m.group(0))
+                    if isinstance(parsed, list) and parsed:
+                        tasks = []
+                        for i, item in enumerate(parsed[:8]):
+                            path = "/".join(x for x in str(item.get("file") or "").replace("\\", "/").split("/") if x not in ("", ".", "..")) or f"archivo_{i+1}.txt"
+                            cat = item.get("category") if item.get("category") in ("architecture", "logic", "ui", "docs") else "logic"
+                            act = "edit" if (path in base_tree and self.patch_mode) else "create"
+                            tasks.append({"id": f"t{i+1}", "title": str(item.get("title") or path)[:80], "file": path,
+                                          "category": cat, "weight": int(item.get("weight") or 20), "status": "pending",
+                                          "progress": 0, "agent": "", "action": act, "contract": []})
+                        with self.lock:
+                            self.tasks = tasks
+                            self.normalize_weights()
+                        self.log(f"Plan generado con {planner['nombre']}: {len(tasks)} tareas.")
+                        return self.state()
+            except Exception as exc:
+                self.log(f"Planificador IA falló ({exc}); usando plan local.", "warn")
+        if base_tree and self.patch_mode:
+            words = [w for w in re.findall(r"[a-z0-9_]{3,}", goal.lower())]
+            scored = sorted(base_tree, key=lambda p: sum(w in p.lower() for w in words), reverse=True)[:3]
+            tasks = [{"id": f"p{i+1}", "title": f"Actualizar {os.path.basename(p)}", "file": p, "category": "logic",
+                      "weight": 100 // max(1, len(scored)), "status": "pending", "progress": 0, "agent": "", "action": "edit", "contract": []}
+                     for i, p in enumerate(scored)]
+        else:
+            tasks = [
+                {"id": "d1", "title": "Arquitectura base", "file": "src/core.py", "category": "architecture", "weight": 30, "status": "pending", "progress": 0, "agent": "", "action": "create", "contract": []},
+                {"id": "d2", "title": "Lógica principal", "file": "src/main.py", "category": "logic", "weight": 35, "status": "pending", "progress": 0, "agent": "", "action": "create", "contract": []},
+                {"id": "d3", "title": "Pruebas", "file": "tests/test_main.py", "category": "logic", "weight": 20, "status": "pending", "progress": 0, "agent": "", "action": "create", "contract": []},
+                {"id": "d4", "title": "Documentación", "file": "README.md", "category": "docs", "weight": 15, "status": "pending", "progress": 0, "agent": "", "action": "create", "contract": []},
+            ]
+        with self.lock:
+            self.tasks = tasks
+            self.normalize_weights()
+        self.log(f"Plan local generado: {len(tasks)} tareas.")
+        return self.state()
+
+    def _build_prompt(self, task, existing=""):
+        contracts_txt = "\n".join(f"- {f}: {', '.join(sigs[:12])}" for f, sigs in self.contracts.items() if sigs and f != task["file"])
+        base = f"Proyecto: {self.goal}\nArchivo: {task['file']}\nTarea: {task['title']}"
+        if contracts_txt:
+            base += "\n\nContratos de archivos ya escritos:\n" + contracts_txt
+        if existing and task.get("action") == "edit":
+            return PATCH_SYSTEM, base + f"\n\nContenido actual de {task['file']}:\n```\n{existing}\n```"
+        return "Devuelve únicamente el contenido completo y listo para usar del archivo solicitado, sin explicaciones.", base
+
+    def _run_task(self, task, models):
+        existing = ""
+        if task.get("action") == "edit" and self.base_dir:
+            full = os.path.join(os.path.expanduser(self.base_dir), task["file"])
+            if os.path.isfile(full):
+                try:
+                    existing = open(full, encoding="utf-8", errors="replace").read()
+                except OSError:
+                    existing = ""
+        if not models:
+            time.sleep(0.25)
+            content = f"# {task['title']}\n# Proyecto: {self.goal}\n"
+            with self.lock:
+                task.update(status="done", progress=100, agent="demo")
+                self.files[task["file"]] = content
+                sigs = extract_contract(task["file"], content)
+                task["contract"] = sigs
+                self.contracts[task["file"]] = sigs
+            self.log(f"[demo] {task['file']} generado.")
+            return
+        tried = []
+        while not self.stop.is_set():
+            ag = self.pick_agent(task, models, exclude=tried)
+            if not ag:
+                with self.lock:
+                    task["status"] = "error"
+                self.log(f"Sin agentes disponibles para {task['file']}.", "err")
+                return
+            tried.append(ag["id"])
+            with self.lock:
+                task.update(status="running", progress=35, agent=ag["nombre"])
+            try:
+                sys_p, usr_p = self._build_prompt(task, existing)
+                raw, _ = self._call_model(ag["id"], sys_p, usr_p)
+                if existing and task.get("action") == "edit":
+                    res = apply_patch(existing, raw)
+                    content = res["content"] if res["ok"] else clean_code_output(raw)
+                else:
+                    content = clean_code_output(raw)
+                sigs = extract_contract(task["file"], content)
+                with self.lock:
+                    self.files[task["file"]] = content
+                    self.contracts[task["file"]] = sigs
+                    task.update(status="done", progress=100, contract=sigs)
+                self.log(f"{ag['nombre']} completó {task['file']} ({len(sigs)} firmas).")
+                return
+            except Exception as exc:
+                self.log(f"{ag['nombre']} falló en {task['file']}: {exc}", "warn")
+                if not self.auto_relay:
+                    with self.lock:
+                        task["status"] = "error"
+                    return
+
+    def start(self):
+        if self.running:
+            raise RuntimeError("El orquestador ya está en marcha.")
+        if not self.tasks:
+            self.decompose(self.goal)
+        self.stop.clear()
+        self.running = True
+        for t in self.tasks:
+            if t["status"] != "done":
+                t.update(status="pending", progress=0)
+        threading.Thread(target=self._run_loop, daemon=True).start()
+
+    def _run_loop(self):
+        models = self.available_models()
+        self.log(f"Iniciando orquestación ({len(models)} IAs activas, {self.threads} carriles).")
+        try:
+            arch = [t for t in self.tasks if t.get("category") == "architecture" and t["status"] != "done"]
+            rest = [t for t in self.tasks if t.get("category") != "architecture" and t["status"] != "done"]
+            for batch in (arch, rest):
+                idx = [0]
+                def worker():
+                    while not self.stop.is_set():
+                        with self.lock:
+                            if idx[0] >= len(batch):
+                                return
+                            t = batch[idx[0]]
+                            idx[0] += 1
+                        self._run_task(t, models)
+                workers = [threading.Thread(target=worker, daemon=True) for _ in range(min(self.threads, max(1, len(batch))))]
+                for w in workers:
+                    w.start()
+                for w in workers:
+                    w.join()
+        finally:
+            self.running = False
+            self.log("Orquestación finalizada." if not self.stop.is_set() else "Orquestación detenida.")
+
+    def stop_run(self):
+        self.stop.set()
+
+    def test_and_autofix(self):
+        if not self.files:
+            raise ValueError("No hay archivos generados para probar.")
+        target_cfg = dict(self.cfg, project=self.base_dir or self.cfg["project"])
+        max_attempts = self.autofix["max"] if self.autofix.get("on") else 1
+        models = self.available_models()
+        res = None
+        for attempt in range(1, max_attempts + 1):
+            res = run_test(target_cfg, clean_files(self.files))
+            self.last_test = res
+            if res["returncode"] == 0:
+                self.last_digest = digest(self.files)
+                self.log(f"Pruebas superadas (intento {attempt}).")
+                break
+            self.log(f"Pruebas fallaron (código {res['returncode']}, intento {attempt}/{max_attempts}).", "warn")
+            if not self.autofix.get("on") or not models or attempt >= max_attempts:
+                break
+            trace = (res.get("stdout", "") + "\n" + res.get("stderr", ""))[-4000:]
+            fixer = self.autofix.get("agent") or models[0]["id"]
+            for path in suspects_from(trace, self.files):
+                try:
+                    usr_p = f"Corrige {path} según este error de pruebas:\n{trace}\n\nArchivo actual:\n```\n{self.files[path]}\n```"
+                    raw, _ = self._call_model(fixer, PATCH_SYSTEM, usr_p)
+                    patched = apply_patch(self.files[path], raw)
+                    self.files[path] = patched["content"] if patched["ok"] else clean_code_output(raw)
+                    self.contracts[path] = extract_contract(path, self.files[path])
+                    self.log(f"Auto-corrección aplicada en {path}.")
+                except Exception as exc:
+                    self.log(f"Auto-corrección falló en {path}: {exc}", "warn")
+        return res
+
+    def apply_to_project(self):
+        if not self.files:
+            raise ValueError("No hay archivos para aplicar.")
+        target_cfg = dict(self.cfg, project=self.base_dir or self.cfg["project"])
+        res = apply_files(target_cfg, clean_files(self.files))
+        self.log(f"Aplicados {len(res['aplicados'])} archivos (respaldo: {res['respaldo'] or 'ninguno'}).")
+        return res
+
+    def export_zip(self, dest=""):
+        if not self.files:
+            raise ValueError("No hay archivos para exportar.")
+        out_dir = os.path.expanduser(dest) if dest else os.path.expanduser("~/Descargas")
+        if not os.path.isdir(out_dir):
+            out_dir = os.path.expanduser("~")
+        path = os.path.join(out_dir, f"icaro-{time.strftime('%Y%m%d-%H%M%S')}.zip")
+        manifest = {"proyecto": self.goal, "generado": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "contratos": self.contracts}
+        with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as zf:
+            for rel, content in clean_files(self.files).items():
+                zf.writestr(rel, content)
+            zf.writestr("icaro-manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2))
+        self.log(f"Exportado: {path}")
+        return {"ok": True, "ruta": path}
+
+    def state(self):
+        with self.lock:
+            done_w = sum(t["weight"] for t in self.tasks if t["status"] == "done")
+            return {
+                "running": self.running, "goal": self.goal, "strategy": self.strategy,
+                "autoRelay": self.auto_relay, "threads": self.threads, "patchMode": self.patch_mode,
+                "autofix": dict(self.autofix), "baseDir": self.base_dir, "progress": min(100, done_w),
+                "tasks": [dict(t) for t in self.tasks], "files": dict(self.files),
+                "contracts": dict(self.contracts), "logs": list(self.logs[-40:]),
+                "lastTest": self.last_test,
+                "presets": {k: {"nombre": v["nombre"], "prompt": v["prompt"]} for k, v in ORQ_PRESETS.items()},
+            }
+
+
 class AppRunner:
     def __init__(self, cfg):
         self.cfg = cfg
@@ -2968,9 +3853,10 @@ class AppRunner:
         self.ctx = None
         self.ui = None
         self.stop = threading.Event()
+        self.orq = OrqRunner(cfg)
 
     def busy(self):
-        return bool(self.thread and self.thread.is_alive())
+        return bool((self.thread and self.thread.is_alive()) or self.orq.running)
 
     def start(self, ctx, messages):
         if self.busy():
@@ -3104,6 +3990,13 @@ def app_handler(cfg, token, port, runner, beat):
     return Handler
 
 
+def app_providers():
+    out = {k: {"nombre": v[0], "modelo": v[3]} for k, v in LAB_PROVIDERS.items()}
+    out.update({k: {"nombre": v["nombre"], "modelo": "", "cuenta": True} for k, v in CUENTAS.items()})
+    out.update({"red:" + n: {"nombre": n + " · red local", "modelo": srv.get("modelo", ""), "red": True} for n, srv in sorted(red_load()["servidores"].items())})
+    return out
+
+
 def app_get(cfg, path, q, runner, beat):
     if path == "/api/ping":
         beat[0] = time.time()
@@ -3112,14 +4005,21 @@ def app_get(cfg, path, q, runner, beat):
         user = getpass.getuser()
         return {"version": VERSION, "usuario": user, "equipo": socket.gethostname(), "sistema": [list(r) for r in system_info()],
                 "aviso": cfg.get("aviso") == AVISO_VERSION, "aviso_texto": AVISO, "motor": cfg["backend"], "motor_ok": shutil.which(ENGINE_BIN[cfg["backend"]]) is not None,
-                "lab": cfg["lab"], "proveedores": dict({k: {"nombre": v[0], "modelo": v[3]} for k, v in LAB_PROVIDERS.items()},
-                                                       **{k: {"nombre": v["nombre"], "modelo": "", "cuenta": True} for k, v in CUENTAS.items()}),
+                "lab": cfg["lab"], "proveedores": app_providers(),
                 "aprobar": LAB_APROBAR, "accesos": [list(a) for a in LAB_ACCESOS], "llavero": bool(_secret_tool()), "ocupado": runner.busy(),
-                "puente": service_active(), "casa": os.path.expanduser("~")}
+                "puente": service_active(), "casa": os.path.expanduser("~"),
+                "sandbox": {k: cfg[k] for k in ("backend", "project", "cmd", "image", "copy_repo", "writable", "exec_tests", "no_net", "apply", "confirm")}}
     if path == "/api/ias":
         return {"ias": ias_info()}
     if path == "/api/ias-cuenta":
         return {"cuentas": accounts_ai_info()}
+    if path == "/api/red":
+        usage = usage_today()
+        rows = red_info(q.get("probar", "1") != "0")
+        for r in rows:
+            r["hoy"] = usage.get("red:" + r["nombre"], {"n": 0, "tok": 0})
+        return {"servidores": rows, "tipos": {k: {"nombre": v[0], "puerto": v[1]} for k, v in RED_TIPOS.items()}, "compartir": red_share_hint(),
+                "proveedores": app_providers()}
     if path == "/api/apps":
         return {"apps": installed_apps()}
     if path == "/api/cuentas":
@@ -3155,6 +4055,10 @@ def app_get(cfg, path, q, runner, beat):
         files = app_lab_files(st)
         report, diff = summarize(dict(cfg, project=st["desde"]), files)
         return {"destino": st["desde"], "archivos": [r for r in report if r["estado"] != "igual"], "diff": diff[:200000]}
+    if path == "/api/orq/estado":
+        return runner.orq.state()
+    if path == "/api/recetas":
+        return {"recetas": ORQ_RECIPES}
     raise KeyError(path)
 
 
@@ -3286,6 +4190,87 @@ def app_post(cfg, path, body, runner):
         if not os.path.isdir(folder):
             raise ValueError("No es una carpeta.")
         return {"ok": True, "terminal": open_terminal(folder)}
+    if path == "/api/ia/entrar":
+        prov = str(body.get("proveedor") or "")
+        if prov not in CUENTAS:
+            raise ValueError("Proveedor de cuenta desconocido.")
+        inst, login = account_commands(prov)
+        st = account_status(prov)
+        cmd = login if st["instalado"] else f"{inst} && {login}"
+        return {"ok": True, "terminal": open_terminal(os.path.expanduser("~"), command=cmd)}
+    if path == "/api/red/escanear":
+        return red_scan()
+    if path == "/api/red/guardar":
+        if body.get("borrar"):
+            red_remove(str(body.get("nombre") or ""))
+            return {"ok": True, "proveedores": app_providers()}
+        srv = red_add(str(body.get("nombre") or ""), str(body.get("url") or ""), str(body.get("tipo") or ""), str(body.get("modelo") or ""),
+                      body.get("clave") if "clave" in body else None)
+        res = red_probe(srv["url"], red_key(srv["nombre"]), 3)
+        return {"ok": True, "servidor": srv, "prueba": res, "proveedores": app_providers()}
+    if path == "/api/sandbox/config":
+        if body.get("backend") in BACKENDS:
+            cfg["backend"] = body["backend"]
+        for k in ("project", "cmd", "image"):
+            if k in body and isinstance(body[k], str):
+                cfg[k] = body[k].strip() or cfg[k]
+        for k in ("copy_repo", "writable", "exec_tests", "no_net", "apply", "confirm"):
+            if k in body:
+                cfg[k] = bool(body[k])
+        save_config(cfg)
+        return {"ok": True, "sandbox": {k: cfg[k] for k in ("backend", "project", "cmd", "image", "copy_repo", "writable", "exec_tests", "no_net", "apply", "confirm")}}
+    if path == "/api/orq/config":
+        o = runner.orq
+        if "goal" in body: o.goal = str(body["goal"])
+        if body.get("strategy") in ("specialty", "local", "cost", "balanced", "manual"): o.strategy = body["strategy"]
+        if "autoRelay" in body: o.auto_relay = bool(body["autoRelay"])
+        if "threads" in body: o.threads = max(1, min(int(body["threads"]), 4))
+        if "patchMode" in body: o.patch_mode = bool(body["patchMode"])
+        if "baseDir" in body: o.base_dir = str(body["baseDir"] or "").strip()
+        if isinstance(body.get("autofix"), dict):
+            af = body["autofix"]
+            o.autofix = {"on": bool(af.get("on", o.autofix["on"])), "max": max(1, min(int(af.get("max") or o.autofix["max"]), 10)), "agent": str(af.get("agent") or "")}
+        return o.state()
+    if path == "/api/orq/preset":
+        runner.orq.load_preset(str(body.get("preset") or "code"))
+        return runner.orq.state()
+    if path == "/api/orq/descomponer":
+        return runner.orq.decompose(body.get("goal"))
+    if path == "/api/orq/iniciar":
+        runner.orq.start()
+        return runner.orq.state()
+    if path == "/api/orq/detener":
+        runner.orq.stop_run()
+        return runner.orq.state()
+    if path == "/api/orq/probar":
+        return {"ok": True, "resultado": runner.orq.test_and_autofix(), "estado": runner.orq.state()}
+    if path == "/api/orq/aplicar":
+        return dict(runner.orq.apply_to_project(), ok=True)
+    if path == "/api/orq/exportar":
+        return runner.orq.export_zip(str(body.get("destino") or ""))
+    if path == "/api/receta/aplicar":
+        rec = normalize_recipe(body.get("receta") if isinstance(body.get("receta"), dict) else ORQ_RECIPES.get(str(body.get("clave") or "")))
+        o = runner.orq
+        o.strategy, o.auto_relay, o.threads, o.patch_mode, o.autofix = rec["estrategia"], rec["relevo"], rec["carriles"], rec["parches"], rec["autocorregir"]
+        lx = rec.get("linux") or {}
+        if lx.get("backend") in BACKENDS: cfg["backend"] = lx["backend"]
+        if lx.get("cmd"): cfg["cmd"] = str(lx["cmd"])
+        if lx.get("image"): cfg["image"] = str(lx["image"])
+        for rk, ck in (("permRead", "copy_repo"), ("permWrite", "writable"), ("permExec", "exec_tests"), ("permNoNet", "no_net"), ("permOrch", "apply"), ("permConfirm", "confirm")):
+            if rk in lx: cfg[ck] = bool(lx[rk])
+        save_config(cfg)
+        o.log(f"Receta aplicada: {rec['nombre']}")
+        return {"ok": True, "receta": rec, "estado": o.state()}
+    if path == "/api/receta/exportar":
+        o = runner.orq
+        return {
+            "icaro": "receta", "version": 1, "nombre": str(body.get("nombre") or "Mi receta")[:80],
+            "estrategia": o.strategy, "relevo": o.auto_relay, "carriles": o.threads, "parches": o.patch_mode,
+            "autocorregir": dict(o.autofix),
+            "linux": {"backend": cfg["backend"], "cmd": cfg["cmd"], "image": cfg["image"],
+                      "permRead": cfg["copy_repo"], "permWrite": cfg["writable"], "permExec": cfg["exec_tests"],
+                      "permNoNet": cfg["no_net"], "permOrch": cfg["apply"], "permConfirm": cfg["confirm"]},
+        }
     raise KeyError(path)
 
 
@@ -3473,8 +4458,8 @@ def main(argv=None):
     p = argparse.ArgumentParser(prog="icaro", description="Terminal de IA, app, puente local y sandbox Linux de Proyecto Ícaro.")
     p.add_argument("orden", nargs="?", default=None,
                    choices=["sesion", "puente", "info", "config", "probar", "completo", "servicio", "abrir", "receta", "lab", "app", "instalar-app",
-                            "aviso", "actualizar", "instalado"])
-    p.add_argument("args", nargs="*", help="zip para 'probar', acción para 'servicio', receta, o tarea/subcomando para 'lab'")
+                            "aviso", "actualizar", "instalado", "red"])
+    p.add_argument("args", nargs="*", help="zip para 'probar', acción para 'servicio', receta, tarea/subcomando para 'lab' o acción para 'red'")
     p.add_argument("--project", "--proyecto", dest="project")
     p.add_argument("--origin", "--origen", dest="origin")
     p.add_argument("--port", "--puerto", dest="port", type=int)
@@ -3566,6 +4551,8 @@ def main(argv=None):
         return cmd_servicio(cfg, args.args[0] if args.args else None)
     if args.orden == "abrir":
         return cmd_abrir(cfg)
+    if args.orden == "red":
+        return cmd_red(args.args)
     if args.orden == "receta":
         return cmd_receta(cfg, args.args[0] if args.args else None)
     if not cfg["configurado"] and sys.stdin.isatty() and args.orden in ("puente", "sesion"):

@@ -445,11 +445,8 @@
       <a href="#recursos" data-nav="recursos"><span>Recursos</span></a>
     </nav>
     <div class="topbar-right">
-      <button id="btnMode" class="tb-btn" type="button" title="Alternar entre simulación local y llamadas HTTP reales">
-        <span id="modeDot" class="mode-dot"></span><span id="modeLabel">Simulado</span>
-      </button>
       <button id="btnSettings" class="tb-btn" type="button" aria-label="Ajustes" title="Ajustes"><svg data-i="settings"></svg></button>
-      <button id="btnAddAI" class="tb-btn tb-solid" type="button"><svg data-i="plus"></svg><span>Agregar IA</span></button>
+      <a class="tb-btn tb-solid" href="#hardware"><svg data-i="terminal"></svg><span>App Linux</span></a>
     </div>
   </header>
 
@@ -467,24 +464,24 @@
       <div class="wrap">
         <div class="editions">
           <div>
-            <span class="eyebrow">APIs Nube (BYOK)</span>
+            <span class="eyebrow">Modelos en la app Linux</span>
             <div class="chips"><span><i style="background:#2f6bff"></i>Gemini</span><span><i style="background:#7b4dff"></i>DeepSeek</span><span><i style="background:#f2a516"></i>Claude</span><span><i style="background:#12b981"></i>ChatGPT</span></div>
           </div>
           <div>
             <span class="eyebrow">Runtimes Locales</span>
-            <div class="chips"><span><i style="background:#0ea5c6"></i>Ollama</span><span><i style="background:#e0379a"></i>LM Studio</span><span><i style="background:#c0632b"></i>llama.cpp</span><span><i style="background:#3b4fe0"></i>Jan</span><span><i style="background:#d8c21a"></i>WebLLM</span></div>
+            <div class="chips"><span><i style="background:#0ea5c6"></i>Ollama</span><span><i style="background:#e0379a"></i>LM Studio</span><span><i style="background:#c0632b"></i>llama.cpp</span><span><i style="background:#3b4fe0"></i>Jan</span><span><i style="background:#9dbb8a"></i>Red local</span></div>
           </div>
         </div>
         <div class="hero-grid">
           <div>
-            <span class="eyebrow">Proyecto Ícaro · v2.8</span>
+            <span class="eyebrow">Proyecto Ícaro · v3.1</span>
             <h1><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><g stroke="#f5f2eb" stroke-width="2.6" stroke-linecap="round"><line x1="23" y1="4.5" x2="23" y2="9.5"/><line x1="23" y1="36.5" x2="23" y2="41.5"/><line x1="4.5" y1="23" x2="9.5" y2="23"/><line x1="36.5" y1="23" x2="41.5" y2="23"/><line x1="9.9" y1="9.9" x2="13.5" y2="13.5"/><line x1="36.1" y1="9.9" x2="32.5" y2="13.5"/><line x1="9.9" y1="36.1" x2="13.5" y2="32.5"/></g><circle cx="23" cy="23" r="10.2" fill="#f5f2eb"/><path d="M60.5 60.5C59 42.5 48.2 26.8 19.5 17.8c7.4 5.2 12.8 10.6 16.4 15.8l-13.2-3.4c6.1 5.1 11.6 9.2 16.5 12.2l-12.4-1.5c5.8 4.8 11.4 8.2 16.9 10.5l-10.2-.4c6.6 4.4 15 7.4 27 9.5z" fill="#f5f2eb" stroke="#0b0a09" stroke-width="3.2" stroke-linejoin="round" paint-order="stroke"/><path d="M56.5 55.5C49 44.5 39.5 34.8 25.5 24.5M54 57C46 48.5 38 41.5 26 34.5M51 58.2C44 52.8 37.5 48.5 28.5 44.5" fill="none" stroke="#0b0a09" stroke-width="1.8" stroke-linecap="round"/></svg>Proyecto Ícaro</h1>
-            <p class="lead">Orquestador multi-IA en paralelo con guardado incremental y sandbox Linux.</p>
+            <p class="lead">Planificador multi-IA, recetas y puente para la app Linux.</p>
             <dl class="dl">
               <div class="dl-row"><dt class="eyebrow">Ejecución</dt><dd>Nube + Local en paralelo<small>Relevo automático</small></dd></div>
               <div class="dl-row"><dt class="eyebrow">Guardado</dt><dd>Carpeta local, navegador y exportación ZIP</dd></div>
               <div class="dl-row"><dt class="eyebrow">Pruebas Linux</dt><dd>Sandbox aislado (bwrap / firejail / podman / worktree)</dd></div>
-              <div class="dl-row"><dt class="eyebrow">Modo actual</dt><dd id="heroMode">Simulado (sin consumo de tokens)</dd></div>
+              <div class="dl-row"><dt class="eyebrow">Ejecución real</dt><dd id="heroMode">Exclusiva en la app Linux</dd></div>
             </dl>
             <div class="stats">
               <div class="stat"><b id="stAgents">0</b><span>Agentes</span></div>
@@ -494,7 +491,7 @@
             </div>
             <div class="hero-ctas">
               <a class="btn btn-solid" href="#orquestador">Ir al orquestador</a>
-              <button class="btn" type="button" id="btnHeroLocal"><svg data-i="plug"></svg>Conectar IA local</button>
+              <a class="btn" href="#laboratorio"><svg data-i="flask"></svg>Laboratorio</a>
               <a class="btn" href="#hardware"><svg data-i="terminal"></svg>Sandbox Linux</a>
             </div>
           </div>
@@ -536,7 +533,7 @@
                 <button id="btnPause" class="btn icon-btn" type="button" title="Pausar" aria-label="Pausar" disabled><svg data-i="pause"></svg></button>
                 <button id="btnReset" class="btn icon-btn" type="button" title="Reiniciar progreso" aria-label="Reiniciar progreso"><svg data-i="reset"></svg></button>
               </div>
-              <p class="planner-note" id="plannerNote">Simulado: sin peticiones externas.</p>
+              <p class="planner-note" id="plannerNote">Modo web: planificación, recetas y puente Linux.</p>
             </div>
           </div>
           <div class="flight">
@@ -613,7 +610,7 @@
               <div><h4 id="bannerTitle">Límite de cuota alcanzado. Checkpoint guardado.</h4><p id="bannerDesc">Checkpoint guardado.</p></div>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
-              <button id="btnBannerLocal" class="btn btn-sm" type="button"><svg data-i="plug"></svg>Agregar IA local</button>
+              
               <button id="btnReassign" class="btn btn-sm btn-solid" type="button">Reasignar y reanudar</button>
             </div>
           </div>
@@ -680,8 +677,8 @@
             </div>
             <div class="hw-row">
               <svg data-i="zap"></svg>
-              <div><h5>GPU (WebGPU / WebLLM)</h5><p id="hwGpu">Comprobando adaptador…</p></div>
-              <label class="switch" title="Habilita inferencia local en el navegador con WebLLM"><input type="checkbox" id="toggleGpu" /><span class="knob"></span></label>
+              <div><h5>GPU (WebGPU)</h5><p id="hwGpu">Comprobando adaptador…</p></div>
+              <span class="pill">Detección</span>
             </div>
             <div class="hw-row">
               <svg data-i="usb"></svg>
@@ -817,7 +814,7 @@
       <div class="wrap">
         <div class="sec-head"><span class="sec-num">06</span><span class="eyebrow">Laboratorio</span><span class="sec-rule"></span><span class="sec-tag">TAREA + ACCESOS + EN VIVO</span></div>
         <h2 class="sec-title">Laboratorio de IA</h2>
-        <div class="aviso-box" role="note"><svg data-i="alert"></svg><div><b>Aviso de responsabilidad</b><p>Las IAs pueden equivocarse: escribir código incorrecto, borrar o sobrescribir archivos, ejecutar comandos dañinos, publicar contenido o usar tus cuentas de formas que no esperas. Revisar cada cambio antes de aplicarlo y decidir qué acceso das a las IAs a tu equipo, a tus archivos, a tus aplicaciones y a tus cuentas es responsabilidad exclusivamente tuya. Proyecto Ícaro se ofrece tal cual, sin garantías de ningún tipo.</p></div></div>
+        <div class="aviso-box" role="note"><svg data-i="alert"></svg><div><b>Aviso de responsabilidad</b><p>Las IAs pueden cometer errores o ejecutar comandos no deseados. Revisar cada cambio y limitar los accesos es responsabilidad tuya. Proyecto Ícaro se ofrece sin garantías.</p></div></div>
 
         <div class="panel lab-panel">
           <div class="bar">
@@ -897,7 +894,7 @@
   <footer>
     <div class="wrap">
       <div class="foot-bottom">
-        <span>Proyecto Ícaro v2.8</span>
+        <span>Proyecto Ícaro v3.1</span>
         <div class="foot-links">
           <a href="#orquestador">Orquestador</a>
           <a href="#equipo">Agentes</a>
@@ -911,20 +908,6 @@
       </div>
     </div>
   </footer>
-
-  <div class="modal" id="pickerModal" aria-hidden="true">
-    <div class="sheet wide" role="dialog" aria-modal="true" aria-labelledby="pickerTitle">
-      <div class="sheet-head"><span class="eyebrow" id="pickerTitle">Agregar agente</span><button class="close" type="button" data-close aria-label="Cerrar"><svg data-i="x"></svg></button></div>
-      <div class="sheet-body" id="pickerBody"></div>
-    </div>
-  </div>
-
-  <div class="modal" id="agentModal" aria-hidden="true">
-    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="agentTitle">
-      <div class="sheet-head"><span class="eyebrow" id="agentTitle">Configuración de agente</span><button class="close" type="button" data-close aria-label="Cerrar"><svg data-i="x"></svg></button></div>
-      <div id="agentSheet"></div>
-    </div>
-  </div>
 
   <div class="modal" id="taskModal" aria-hidden="true">
     <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="taskModalTitle">
@@ -947,14 +930,8 @@
     <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
       <div class="sheet-head"><span class="eyebrow" id="settingsTitle">Ajustes</span><button class="close" type="button" data-close aria-label="Cerrar"><svg data-i="x"></svg></button></div>
       <div class="sheet-body">
-        <div>
-          <label class="lbl eyebrow" for="setProxy">Proxy CORS opcional (Claude · OpenAI · DeepSeek · Groq)</label>
-          <input id="setProxy" class="field mono" type="url" placeholder="https://tu-proxy.workers.dev/?url=" />
-          <p class="muted" style="margin:6px 0 0;font-size:12.5px">Solo para APIs sin CORS. Gemini y runtimes locales no lo requieren.</p>
-        </div>
-        <div class="code"><button class="btn btn-xs cp" type="button" id="btnCopyWorker"><svg data-i="copy"></svg>Copiar</button><span id="workerCode"></span></div>
-        <label class="switch"><input type="checkbox" id="setRemember" /><span class="knob"></span><span>Guardar claves en localStorage <span class="muted" style="font-size:12.5px">(desactivado: solo sessionStorage)</span></span></label>
-        <label class="switch"><input type="checkbox" id="setRelay" /><span class="knob"></span><span>Relevo automático ante error de cuota o red</span></label>
+        <label class="switch"><input type="checkbox" id="setRelay" /><span class="knob"></span><span>Relevo automático en simulación</span></label>
+        <p class="muted" style="margin:0;font-size:12.5px">Las claves y sesiones de IA se gestionan únicamente en la app de Linux (<span class="mono">icaro app</span>).</p>
       </div>
       <div class="sheet-foot"><button id="btnWipe" class="btn btn-sm btn-danger left" type="button"><svg data-i="trash"></svg>Borrar datos locales</button><button id="btnSaveSettings" class="btn btn-sm btn-solid" type="button">Guardar</button></div>
     </div>
@@ -983,7 +960,7 @@
     <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="avisoTitle">
       <div class="sheet-head"><span class="eyebrow" id="avisoTitle">Aviso de responsabilidad</span><button class="close" type="button" data-close aria-label="Cerrar"><svg data-i="x"></svg></button></div>
       <div class="sheet-body">
-        <p style="margin:0;color:var(--bone-2)">Las IAs pueden equivocarse: escribir código incorrecto, borrar o sobrescribir archivos, ejecutar comandos dañinos, publicar contenido o usar tus cuentas de formas que no esperas. Revisar cada cambio antes de aplicarlo y decidir qué acceso das a las IAs a tu equipo, a tus archivos, a tus aplicaciones y a tus cuentas es responsabilidad exclusivamente tuya. Proyecto Ícaro se ofrece tal cual, sin garantías de ningún tipo.</p>
+        <p style="margin:0;color:var(--bone-2)">Las IAs pueden cometer errores o ejecutar comandos no deseados. Revisar cada cambio y limitar los accesos es responsabilidad tuya. Proyecto Ícaro se ofrece sin garantías.</p>
         <label class="switch"><input type="checkbox" id="avisoCheck" /><span class="knob"></span><span>He leído el aviso y acepto que la responsabilidad es mía.</span></label>
       </div>
       <div class="sheet-foot"><button class="btn btn-sm" type="button" data-close>Cancelar</button><button id="btnAvisoOk" class="btn btn-sm btn-solid" type="button" disabled>Aceptar</button></div>
@@ -1091,13 +1068,6 @@
       bestFor: 'Inferencia muy rápida en capa gratuita', why: 'Límites por modelo (peticiones y tokens por minuto y día); conviene rotarlo con otros agentes.' },
   };
 
-  const CUENTAS = {
-    'cuenta-chatgpt': { name: 'ChatGPT', tool: 'Codex CLI', color: '#12b981', glyph: 'chatgpt', ideal: 'ui', plan: 'ChatGPT Plus, Pro, Business, Edu o Enterprise', cmd: 'chatgpt' },
-    'cuenta-claude': { name: 'Claude', tool: 'Claude Code', color: '#f2a516', glyph: 'claude', ideal: 'docs', plan: 'Claude Pro o Max', cmd: 'claude' },
-    'cuenta-google': { name: 'Google', tool: 'Antigravity CLI', color: '#2f6bff', glyph: 'gemini', ideal: 'architecture', plan: 'Cuenta de Google (gratuita en vista previa) o AI Pro/Ultra', cmd: 'google' },
-    'cuenta-copilot': { name: 'GitHub Copilot', tool: 'GitHub Copilot CLI', color: '#8b949e', glyph: 'plug', ideal: 'logic', plan: 'Copilot Free (cuota pequeña), Pro o Pro+', cmd: 'copilot' },
-  };
-
   const LOCAL_PRESETS = {
     ollama: { name: 'Ollama', runtime: 'openai', baseUrl: 'http://localhost:11434/v1', glyph: 'ollama', color: '#0ea5c6', example: 'qwen2.5-coder:7b' },
     lmstudio: { name: 'LM Studio', runtime: 'openai', baseUrl: 'http://localhost:1234/v1', glyph: 'lmstudio', color: '#e0379a' },
@@ -1187,7 +1157,7 @@
     { name: 'Docs DeepSeek', cat: 'learn', glyph: 'deepseek', color: '#7b4dff', url: 'https://api-docs.deepseek.com', tags: ['DeepSeek API'], desc: 'Documentación de endpoints compatibles con OpenAI y modelos vigentes.' },
     { name: 'Bubblewrap (bwrap)', cat: 'deploy', glyph: 'llamacpp', color: '#5f5a52', url: 'https://github.com/containers/bubblewrap', tags: ['Linux', 'Sandbox'], desc: 'Herramienta sin privilegios root para crear sandboxes aislados con namespaces Linux.' },
     { name: 'GitHub Pages', cat: 'deploy', glyph: 'cloud', color: '#5f5a52', url: 'https://docs.github.com/pages', tags: ['HTTPS', 'Gratis'], desc: 'Alojamiento estático HTTPS directo desde repositorio GitHub.' },
-    { name: 'Cloudflare Workers', cat: 'deploy', glyph: 'cloud', color: '#f07a1a', url: 'https://workers.cloudflare.com', tags: ['Proxy CORS'], desc: 'Workers en el borde para desplegar el proxy CORS incluido en Ajustes.' },
+    { name: 'Cloudflare Workers', cat: 'deploy', glyph: 'cloud', color: '#f07a1a', url: 'https://workers.cloudflare.com', tags: ['Edge', 'Plan gratis'], desc: 'Funciones en el borde: alternativa a GitHub Pages si necesitas backend ligero.' },
   ];
 
   const store = (area) => ({
@@ -1197,11 +1167,11 @@
   });
   const LS = store(() => localStorage);
   const SS = store(() => sessionStorage);
-  const K_MAIN = 'icaro_v2', K_PROJ = 'icaro_v2_project', K_KEYS = 'icaro_v2_keys', K_RATE = 'icaro_v2_rate';
+  const K_MAIN = 'icaro_v2', K_PROJ = 'icaro_v2_project';
 
   const state = {
     settings: {
-      liveMode: false, strategy: 'specialty', proxy: '', rememberKeys: false, autoRelay: true, threads: 2, cpu: true, gpu: false, patchMode: false,
+      strategy: 'specialty', autoRelay: true, threads: 2, cpu: true, gpu: false, patchMode: false,
       autofix: { on: false, max: 3, agent: '' },
       lab: { tarea: '', proveedor: 'ollama', modelo: 'qwen2.5-coder:7b', accesos: [], ro: '', rw: '', env: '', aprobar: 'comandos', pasos: 30, desde: '' },
       linux: { backend: 'bwrap', dir: '~/proyectos/mi-app', cmd: 'pytest -q || npm test', image: 'docker.io/library/python:3.12-slim', permRead: true, permWrite: true, permExec: true, permNoNet: true, permOrch: false, permConfirm: true }
@@ -1234,74 +1204,9 @@
     backupStamp: '',
   };
   const agentList = () => Object.values(state.agents);
-  const isReal = (a) => !!a && state.settings.liveMode && (a.kind === 'local' || a.kind === 'cuenta' || !!a.apiKey);
-  const capOf = (a) => (!a ? 0 : a.unlimited ? Infinity : isReal(a) ? (a.exhausted ? 0 : 1e6) : a.tokensLeft);
-  const hasCapacity = (a) => !!a && (isReal(a) ? !a.exhausted && Rate.wait(a) !== Infinity : (a.unlimited || a.tokensLeft >= 300));
-
-  class CoolError extends Error { constructor(wait) { super('Enfriamiento'); this.wait = wait; } }
-  const Rate = (() => {
-    const db = LS.get(K_RATE) || {};
-    const win = {};
-    let saveT = 0;
-    const save = () => { clearTimeout(saveT); saveT = setTimeout(() => LS.set(K_RATE, db), 400); };
-    const dayOf = (a) => {
-      try { return new Intl.DateTimeFormat('en-CA', { timeZone: PROVIDERS[a.pid]?.resetTz || 'UTC' }).format(new Date()); }
-      catch { return new Date().toISOString().slice(0, 10); }
-    };
-    const keys = (a) => { const k = [...new Set([a.apiKey, ...(a.extraKeys || [])].filter(Boolean))]; return k.length ? k : ['']; };
-    function slot(a, i) {
-      const s = ((db[a.id] ||= {})[i] ||= { day: '', n: 0, cool: 0, full: false });
-      const d = dayOf(a);
-      if (s.day !== d) Object.assign(s, { day: d, n: 0, full: false });
-      return s;
-    }
-    function recent(a, i, now) {
-      const w = (win[a.id + '#' + i] ||= []);
-      while (w.length && now - w[0].t >= 60000) w.shift();
-      return w;
-    }
-    function waitKey(a, i, est, now) {
-      const s = slot(a, i);
-      if (s.full || (a.rpd > 0 && s.n >= a.rpd)) return Infinity;
-      let wait = Math.max(0, s.cool - now);
-      const w = recent(a, i, now);
-      if (a.rpm > 0 && w.length >= a.rpm) wait = Math.max(wait, w[w.length - a.rpm].t + 60000 - now);
-      if (a.tpm > 0 && w.length) {
-        let used = w.reduce((x, e) => x + e.tok, 0);
-        for (const e of w) { if (used + est <= a.tpm) break; used -= e.tok; wait = Math.max(wait, e.t + 60000 - now); }
-      }
-      return wait;
-    }
-    function pick(a, est = 0) {
-      const now = Date.now();
-      const e = a.tpm > 0 ? Math.min(est, a.tpm) : est;
-      let best = { idx: 0, key: '', wait: Infinity };
-      keys(a).forEach((key, i) => { const w = waitKey(a, i, e, now); if (w < best.wait) best = { idx: i, key, wait: w }; });
-      return best;
-    }
-    return {
-      keys, pick,
-      wait: (a) => (a && isReal(a) && a.runtime !== 'webllm' ? pick(a).wait : 0),
-      note(a, i, tok) { const now = Date.now(); recent(a, i, now).push({ t: now, tok }); slot(a, i).n++; save(); },
-      tokens(a, i, tok) { const w = win[a.id + '#' + i]; if (w?.length && tok) w[w.length - 1].tok = tok; },
-      cool(a, i, ms, daily) { const s = slot(a, i); if (daily) s.full = true; else s.cool = Math.max(s.cool, Date.now() + ms); save(); },
-      usage: (a) => keys(a).map((_, i) => { const s = slot(a, i); return { n: s.n, full: s.full, cool: Math.max(0, s.cool - Date.now()) }; }),
-      reset(a) { delete db[a.id]; Object.keys(win).forEach((k) => { if (k.startsWith(a.id + '#')) delete win[k]; }); save(); },
-    };
-  })();
-  function retryMs(err) {
-    const ra = err?.retryAfter;
-    if (ra) {
-      const n = Number(ra);
-      if (n > 0) return Math.min(n * 1000, 3600000);
-      const d = Date.parse(ra);
-      if (d) return Math.max(1000, d - Date.now());
-    }
-    const body = String(err?.body || '');
-    const m = body.match(/"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"/) || body.match(/(?:retry|try again)[^0-9]{0,40}?(\d+(?:\.\d+)?)\s*(ms|s\b|sec|seconds|segundos)?/i);
-    if (m) return Math.min(3600000, Math.max(1000, Number(m[1]) * (m[2] === 'ms' ? 1 : 1000)));
-    return 60000;
-  }
+  const isReal = () => false;
+  const capOf = (a) => (!a ? 0 : a.unlimited ? Infinity : a.tokensLeft);
+  const hasCapacity = (a) => !!a && (a.unlimited || a.tokensLeft >= 300);
 
   function log(text, level = 'info') {
     state.logs.unshift({ time: clock(), text, level });
@@ -1319,21 +1224,12 @@
 
   const AGENT_FIELDS = ['id', 'kind', 'pid', 'preset', 'runtime', 'name', 'provider', 'color', 'glyph', 'skills', 'model', 'baseUrl', 'maxTokens', 'tokensLeft', 'used', 'exhausted', 'unlimited', 'rpm', 'rpd', 'tpm'];
   function saveSettings() {
-    const agents = agentList().map((a) => {
-      const o = {};
-      AGENT_FIELDS.forEach((f) => { if (a[f] !== undefined) o[f] = a[f]; });
-      if (a.unlimited) delete o.tokensLeft;
-      if (state.settings.rememberKeys && a.apiKey) o.apiKey = a.apiKey;
-      if (state.settings.rememberKeys && a.extraKeys?.length) o.extraKeys = a.extraKeys;
-      return o;
+    const clean = {};
+    agentList().forEach((a) => {
+      const { status, statusText, ...o } = a;
+      clean[a.id] = o;
     });
-    LS.set(K_MAIN, { settings: state.settings, agents });
-    if (state.settings.rememberKeys) SS.del(K_KEYS);
-    else {
-      const keys = {};
-      agentList().forEach((a) => { if (a.apiKey) keys[a.id] = a.apiKey; if (a.extraKeys?.length) keys[a.id + '#extra'] = a.extraKeys; });
-      SS.set(K_KEYS, keys);
-    }
+    LS.set(K_MAIN, { settings: state.settings, agents: clean });
   }
   let projTimer = 0;
   function saveProjectSoon() {
@@ -1349,46 +1245,38 @@
     }, 500);
   }
   function loadAll() {
-    const main = LS.get(K_MAIN);
-    if (main) {
-      const lx = { ...state.settings.linux, ...(main.settings?.linux || {}) };
-      Object.assign(state.settings, main.settings || {}, { linux: lx, autofix: { ...state.settings.autofix, ...(main.settings?.autofix || {}) }, lab: { ...state.settings.lab, ...(main.settings?.lab || {}) } });
-      const keys = SS.get(K_KEYS) || {};
-      (main.agents || []).forEach((a) => {
+    const d = LS.get(K_MAIN);
+    if (d?.settings) {
+      Object.assign(state.settings, d.settings);
+      if (d.settings.linux) Object.assign(state.settings.linux, d.settings.linux);
+      if (d.settings.autofix) Object.assign(state.settings.autofix, d.settings.autofix);
+      if (d.settings.lab) Object.assign(state.settings.lab, d.settings.lab);
+    }
+    if (d?.agents) {
+      Object.values(d.agents).forEach((a) => {
+        if (a.kind === 'cuenta') return;
         if (a.kind === 'cloud' && !PROVIDERS[a.pid]) return;
-        if (a.kind === 'cuenta' && !CUENTAS[a.pid]) return;
-        const g = a.kind === 'cloud' ? PROVIDERS[a.pid].glyph : a.kind === 'cuenta' ? CUENTAS[a.pid].glyph : (LOCAL_PRESETS[a.preset]?.glyph || 'plug');
-        const p = a.kind === 'cloud' ? PROVIDERS[a.pid] : {};
-        const agent = { rpm: p.rpm || 0, rpd: p.rpd || 0, tpm: p.tpm || 0, ...a, glyph: g, apiKey: a.apiKey || keys[a.id] || '', extraKeys: a.extraKeys || keys[a.id + '#extra'] || [], status: 'idle', statusText: '' };
-        if (agent.unlimited) { agent.tokensLeft = Infinity; agent.maxTokens = Infinity; }
-        state.agents[agent.id] = agent;
+        const g = a.kind === 'cloud' ? PROVIDERS[a.pid].glyph : (LOCAL_PRESETS[a.preset]?.glyph || 'ollama');
+        state.agents[a.id] = { ...a, glyph: g, status: 'idle', statusText: '' };
       });
     }
-    const proj = LS.get(K_PROJ);
-    if (proj && Array.isArray(proj.tasks) && proj.tasks.length) {
-      $('#projectPrompt').value = proj.prompt || '';
-      state.tasks = proj.tasks.map((t) => ({ ...t, status: t.status === 'working' ? 'pending' : t.status }));
-      state.files = proj.files || {};
-      state.selectedFile = proj.selectedFile || null;
+    const p = LS.get(K_PROJ);
+    if (p?.tasks?.length) {
+      $('#projectPrompt').value = p.prompt || '';
+      state.tasks = p.tasks; state.files = p.files || {}; state.selectedFile = p.selectedFile || Object.keys(state.files)[0] || null;
       return true;
     }
     return false;
   }
-
   function newCloudAgent(pid) {
     const p = PROVIDERS[pid];
-    return { id: pid, kind: 'cloud', pid, name: p.name, provider: p.provider, color: p.color, glyph: p.glyph, skills: [p.ideal], model: p.defaultModel, apiKey: '', extraKeys: [], rpm: p.rpm || 0, rpd: p.rpd || 0, tpm: p.tpm || 0,
+    return { id: pid, kind: 'cloud', pid, name: p.name, provider: p.provider, color: p.color, glyph: p.glyph, skills: [p.ideal], model: p.defaultModel, rpm: p.rpm || 0, rpd: p.rpd || 0, tpm: p.tpm || 0,
       maxTokens: p.quota, tokensLeft: p.quota, used: 0, exhausted: false, unlimited: false, status: 'idle', statusText: '' };
   }
   function newLocalAgent(preset) {
     const p = LOCAL_PRESETS[preset] || LOCAL_PRESETS.custom;
     return { id: 'local-' + uid(), kind: 'local', preset, runtime: p.runtime, name: p.name, provider: p.runtime === 'webllm' ? 'WebGPU' : 'Local · ' + p.name,
-      color: p.color, glyph: p.glyph, skills: ['logic', 'docs', 'ui'], model: p.defaultModel || '', apiKey: '', extraKeys: [], rpm: 0, rpd: 0, tpm: 0, baseUrl: p.baseUrl,
-      maxTokens: Infinity, tokensLeft: Infinity, used: 0, exhausted: false, unlimited: true, status: 'idle', statusText: '' };
-  }
-  function newAccountAgent(pid) {
-    const c = CUENTAS[pid];
-    return { id: pid, kind: 'cuenta', pid, name: c.name, provider: 'Tu cuenta · ' + c.tool, color: c.color, glyph: c.glyph, skills: [c.ideal], model: '', apiKey: '', extraKeys: [], rpm: 0, rpd: 0, tpm: 0,
+      color: p.color, glyph: p.glyph, skills: ['logic', 'docs', 'ui'], model: p.defaultModel || '', rpm: 0, rpd: 0, tpm: 0, baseUrl: p.baseUrl,
       maxTokens: Infinity, tokensLeft: Infinity, used: 0, exhausted: false, unlimited: true, status: 'idle', statusText: '' };
   }
   function removeAgent(id) {
@@ -1468,7 +1356,7 @@
     if (ext === 'md') return `# ${title}\n\nObjetivo: ${goal}\n`;
     if (ext === 'html' || ext === 'htm') return `<!DOCTYPE html>\n<html lang="es">\n<head><meta charset="UTF-8" /><title>${esc(title)}</title></head>\n<body><main><h1>${esc(title)}</h1></main></body>\n</html>`;
     if (ext === 'py') return `"""${title.replace(/"/g, "'")}"""\n\ndef main():\n    print("${file.replace(/"/g, '')}")\n\nif __name__ == "__main__":\n    main()`;
-    if (ext === 'css') return `/* ${title.replace(/\*\//g, '')} */\n:root { color-scheme: dark; }\nbody { margin: 0; font-family: system-ui, sans-serif; }`;
+    if (ext === 'css') return `\n:root { color-scheme: dark; }\nbody { margin: 0; font-family: system-ui, sans-serif; }`;
     if (ext === 'json') return JSON.stringify({ name: file, description: title }, null, 2);
     return `// ${file}\nexport function initModule() {\n  return { module: ${JSON.stringify(file)}, status: 'ok' };\n}`;
   }
@@ -1502,54 +1390,11 @@
   function sanitizePath(p) {
     return String(p || '').replace(/\\/g, '/').replace(/^[./]+/, '').split('/').filter((s) => s && s !== '..' && s !== '.').join('/').replace(/[^\w.\-/ ]/g, '_').slice(0, 120);
   }
-  function pickPlanner() {
-    const real = agentList().filter((a) => isReal(a) && hasCapacity(a) && !Rate.wait(a));
-    return real.find((a) => a.skills?.includes('architecture')) || real.find((a) => a.kind === 'cloud') || real[0] || null;
-  }
-  async function planWithAI(planner, goal, patch = false) {
-    const system = 'Divides proyectos (software, web, vídeo, estudio, investigación o simulación) en archivos asignables a distintos agentes. Responde únicamente con JSON válido.';
-    let user = `Divide este proyecto en 3 a 8 archivos.\nProyecto: ${goal}\n\nDevuelve SOLO un arreglo JSON con objetos: {"file": "ruta.ext", "title": "descripción técnica", "category": "architecture" | "ui" | "logic" | "docs", "weight": entero}. El primero debe tener category "architecture" y los pesos deben sumar 100.`;
-    if (patch) user += `\n\nArchivos existentes del proyecto. Para modificar uno usa su ruta exacta y añade "action": "edit"; para uno nuevo, "action": "create":\n${treeListing(250)}`;
-    const { text } = await callWithKeys(planner, { system, user }, {});
-    const clean = cleanOutput(text);
-    const start = clean.indexOf('['), end = clean.lastIndexOf(']');
-    if (start < 0 || end <= start) throw new Error('JSON no válido en la respuesta.');
-    const arr = JSON.parse(clean.slice(start, end + 1));
-    const seen = new Set();
-    const tasks = (Array.isArray(arr) ? arr : []).map((x, i) => {
-      const file = sanitizePath(x.file) || `modulo_${i + 1}.js`;
-      if (seen.has(file)) return null;
-      seen.add(file);
-      const category = CATEGORY_META[x.category] ? x.category : 'logic';
-      const weight = Math.max(1, Math.min(100, Math.round(Number(x.weight) || 10)));
-      const title = String(x.title || 'Módulo').slice(0, 120);
-      const action = patch && baseHas(file) ? 'edit' : 'create';
-      return { id: 'p' + uid(), file, title, category, weight, tokenCost: 400 + weight * 30, action, content: action === 'edit' ? '' : genericContent(file, title, goal) };
-    }).filter(Boolean).slice(0, 10);
-    if (!tasks.length) throw new Error('Plan vacío.');
-    return tasks;
-  }
   async function decompose() {
     const goal = $('#projectPrompt').value.trim();
-    if (!goal) { toast('Escribe la descripción del proyecto.', 'warn'); $('#projectPrompt').focus(); return; }
-    const preset = Object.keys(PRESETS).find((k) => PRESETS[k].prompt.trim() === goal);
-    if (preset) { loadPreset(preset); toast('Plantilla aplicada.', 'ok'); return; }
-    stopEngine();
-    let tasks = null;
-    const patch = !!(state.settings.patchMode && state.base.tree.length);
-    const planner = state.settings.liveMode ? pickPlanner() : null;
-    if (planner) {
-      state.planning = true; scheduleRender();
-      log(`Planificando con ${planner.name}…`);
-      try { tasks = await planWithAI(planner, goal, patch); log(`Plan generado (${tasks.length} archivos${patch ? `, ${tasks.filter((t) => t.action === 'edit').length} con parche` : ''}).`, 'ok'); }
-      catch (e) { log(`Error planificando con ${planner.name}: ${describeError(e, planner)} Usando plan base.`, 'warn'); }
-      finally { state.planning = false; }
-    }
-    if (!tasks) tasks = patch ? buildPatchTasks(goal) : buildDynamicTasks(goal);
-    setTasks(tasks);
-    if (planner) normalizeWeights(true);
-    $$('[data-preset]').forEach((b) => b.classList.remove('on'));
-    toast('Subtareas generadas.', 'ok');
+    if (!goal) { toast('Describe el proyecto primero.', 'warn'); return; }
+    setTasks(state.settings.patchMode && state.base.tree.length ? buildPatchTasks(goal) : buildDynamicTasks(goal));
+    toast('Plan actualizado.', 'ok');
   }
   function normalizeWeights(silent) {
     if (!state.tasks.length) return;
@@ -1563,266 +1408,7 @@
     saveProjectSoon(); scheduleRender();
   }
 
-  class HttpError extends Error {
-    constructor(status, body, retryAfter) { super(`HTTP ${status}`); this.status = status; this.body = body || ''; this.retryAfter = retryAfter || ''; }
-  }
-  const httpErr = async (res) => new HttpError(res.status, await readBody(res), res.headers.get('retry-after'));
-  const viaProxy = (url) => (state.settings.proxy ? state.settings.proxy + encodeURIComponent(url) : url);
-  function addressSpace(url) {
-    try {
-      const h = new URL(url).hostname.replace(/^\[|\]$/g, '');
-      if (h === 'localhost' || h === '127.0.0.1' || h === '::1' || h.endsWith('.localhost')) return 'loopback';
-      if (/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h) || h.endsWith('.local')) return 'local';
-    } catch {}
-    return null;
-  }
-  async function netFetch(url, init = {}) {
-    if (addressSpace(url) !== 'local') return fetch(url, init);
-    try { return await fetch(url, { ...init, targetAddressSpace: 'local' }); }
-    catch (e) { if (e?.name === 'AbortError') throw e; return fetch(url, init); }
-  }
-  async function readBody(res) { try { return await res.text(); } catch { return ''; } }
-  async function* readSSE(res) {
-    const reader = res.body.getReader();
-    const dec = new TextDecoder();
-    let buf = '';
-    const parse = (raw) => {
-      let event = 'message', data = '';
-      raw.split(/\r?\n/).forEach((line) => {
-        if (line.startsWith('event:')) event = line.slice(6).trim();
-        else if (line.startsWith('data:')) data += (data ? '\n' : '') + line.slice(5).trimStart();
-      });
-      return data ? { event, data } : null;
-    };
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      buf += dec.decode(value, { stream: true });
-      let m;
-      while ((m = /\r?\n\r?\n/.exec(buf))) {
-        const ev = parse(buf.slice(0, m.index));
-        buf = buf.slice(m.index + m[0].length);
-        if (ev) yield ev;
-      }
-    }
-    if (buf.trim()) { const ev = parse(buf); if (ev) yield ev; }
-  }
-  async function openAICompat(url, headers, body, { signal, onText }) {
-    const res = await netFetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body), signal });
-    if (!res.ok) throw await httpErr(res);
-    if (!(res.headers.get('content-type') || '').includes('event-stream')) {
-      const data = await res.json();
-      const t = data.choices?.[0]?.message?.content || '';
-      onText?.(t);
-      return { text: t, usage: data.usage?.total_tokens };
-    }
-    let text = '', usage;
-    for await (const ev of readSSE(res)) {
-      if (ev.data === '[DONE]') break;
-      let j; try { j = JSON.parse(ev.data); } catch { continue; }
-      if (j.error) throw new HttpError(j.error.code === 429 ? 429 : 500, JSON.stringify(j.error));
-      const d = j.choices?.[0]?.delta?.content;
-      if (d) { text += d; onText?.(d); }
-      if (j.usage?.total_tokens) usage = j.usage.total_tokens;
-    }
-    return { text, usage };
-  }
-  async function geminiStream(a, { system, user }, { signal, onText }) {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(a.model)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(a.apiKey)}`;
-    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal,
-      body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: user }] }] }) });
-    if (!res.ok) throw await httpErr(res);
-    let text = '', usage;
-    for await (const ev of readSSE(res)) {
-      let j; try { j = JSON.parse(ev.data); } catch { continue; }
-      if (j.error) throw new HttpError(j.error.code || 500, JSON.stringify(j.error));
-      const d = (j.candidates?.[0]?.content?.parts || []).filter((p) => !p.thought).map((p) => p.text || '').join('');
-      if (d) { text += d; onText?.(d); }
-      if (j.usageMetadata?.totalTokenCount) usage = j.usageMetadata.totalTokenCount;
-    }
-    return { text, usage };
-  }
-  async function anthropicStream(a, { system, user }, { signal, onText }) {
-    const res = await fetch(viaProxy('https://api.anthropic.com/v1/messages'), { method: 'POST', signal,
-      headers: { 'Content-Type': 'application/json', 'x-api-key': a.apiKey, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
-      body: JSON.stringify({ model: a.model, max_tokens: 8192, system, messages: [{ role: 'user', content: user }], stream: true }) });
-    if (!res.ok) throw await httpErr(res);
-    let text = '', inTok = 0, outTok = 0;
-    for await (const ev of readSSE(res)) {
-      let j; try { j = JSON.parse(ev.data); } catch { continue; }
-      if (j.type === 'error') throw new HttpError(j.error?.type === 'rate_limit_error' ? 429 : 500, JSON.stringify(j.error));
-      if (j.type === 'content_block_delta' && j.delta?.text) { text += j.delta.text; onText?.(j.delta.text); }
-      if (j.type === 'message_start') inTok = j.message?.usage?.input_tokens || 0;
-      if (j.type === 'message_delta') outTok = j.usage?.output_tokens || outTok;
-    }
-    return { text, usage: inTok + outTok || undefined };
-  }
-  const webllmCache = {};
-  async function getWebLLM(model, onProgress) {
-    if (!navigator.gpu) throw new Error('WebGPU no disponible en este navegador.');
-    if (!state.settings.gpu) throw new Error('Activa WebGPU en la sección Hardware.');
-    if (!webllmCache[model]) {
-      webllmCache[model] = (async () => {
-        const lib = await import(WEBLLM_URL);
-        return lib.CreateMLCEngine(model, { initProgressCallback: (r) => onProgress?.(r) });
-      })();
-      webllmCache[model].catch(() => delete webllmCache[model]);
-    }
-    return webllmCache[model];
-  }
-  async function webllmChat(a, { system, user }, { signal, onText }) {
-    const engine = await getWebLLM(a.model, (r) => { a.statusText = `Cargando ${Math.round((r.progress || 0) * 100)}%`; scheduleRender(); });
-    a.statusText = '';
-    const stop = () => { try { engine.interruptGenerate(); } catch {} };
-    signal?.addEventListener('abort', stop);
-    try {
-      const chunks = await engine.chat.completions.create({ messages: [{ role: 'system', content: system }, { role: 'user', content: user }], stream: true, stream_options: { include_usage: true }, temperature: 0.3 });
-      let text = '', usage;
-      for await (const c of chunks) {
-        if (signal?.aborted) throw new DOMException('Pausado', 'AbortError');
-        const d = c.choices?.[0]?.delta?.content;
-        if (d) { text += d; onText?.(d); }
-        if (c.usage?.total_tokens) usage = c.usage.total_tokens;
-      }
-      return { text, usage };
-    } finally { signal?.removeEventListener('abort', stop); }
-  }
-  async function accountChat(a, { system, user }, { signal, onText } = {}) {
-    if (!state.bridge.info) throw new Error('Para usar tu cuenta conecta el puente de Linux (Hardware y Linux → Puente local): la sesión vive en la herramienta oficial de tu equipo.');
-    let res;
-    try {
-      res = await fetch(BRIDGE_URL + '/ia/chat', { method: 'POST', signal, headers: { 'X-Icaro-Token': state.bridge.token, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ proveedor: a.pid, modelo: a.model || '', system, user }) });
-    } catch (e) {
-      if (e?.name === 'AbortError') throw e;
-      throw new Error(`Sin respuesta del puente en ${BRIDGE_URL}. ¿Sigue abierto icaro?`);
-    }
-    const data = await res.json().catch(() => ({}));
-    if (res.status === 429) throw new HttpError(429, data.error || 'Límite de uso de tu plan.', '');
-    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-    onText?.(data.texto || '');
-    return { text: data.texto || '', usage: data.tokens || 0 };
-  }
-  async function callAgent(a, prompt, opts) {
-    const { system, user } = prompt;
-    if (a.kind === 'cuenta') return accountChat(a, prompt, opts);
-    if (a.kind === 'local') {
-      if (a.runtime === 'webllm') return webllmChat(a, prompt, opts);
-      if (!a.model) throw new Error('Modelo no especificado.');
-      const headers = a.apiKey ? { Authorization: `Bearer ${a.apiKey}` } : {};
-      return openAICompat(a.baseUrl.replace(/\/+$/, '') + '/chat/completions', headers,
-        { model: a.model, messages: [{ role: 'system', content: system }, { role: 'user', content: user }], stream: true, temperature: 0.3 }, opts);
-    }
-    if (a.pid === 'gemini') return geminiStream(a, prompt, opts);
-    if (a.pid === 'claude') return anthropicStream(a, prompt, opts);
-    const messages = [{ role: 'system', content: system }, { role: 'user', content: user }];
-    if (a.pid === 'openrouter') return openAICompat('https://openrouter.ai/api/v1/chat/completions', { Authorization: `Bearer ${a.apiKey}`, 'X-Title': 'Proyecto Icaro' }, { model: a.model, messages, stream: true }, opts);
-    if (a.pid === 'groq') return openAICompat(viaProxy('https://api.groq.com/openai/v1/chat/completions'), { Authorization: `Bearer ${a.apiKey}` }, { model: a.model, messages, stream: true }, opts);
-    const url = a.pid === 'deepseek' ? 'https://api.deepseek.com/chat/completions' : 'https://api.openai.com/v1/chat/completions';
-    return openAICompat(viaProxy(url), { Authorization: `Bearer ${a.apiKey}` },
-      { model: a.model, messages, stream: true, stream_options: { include_usage: true } }, opts);
-  }
-  async function callWithKeys(a, prompt, opts = {}) {
-    if (!isReal(a) || a.runtime === 'webllm') return callAgent(a, prompt, opts);
-    const est = Math.ceil((prompt.system.length + prompt.user.length) / 4) + 1500;
-    const tries = Rate.keys(a).length + 1;
-    for (let n = 0; n < tries; n++) {
-      const p = Rate.pick(a, est);
-      if (p.wait > 0) throw new CoolError(p.wait);
-      Rate.note(a, p.idx, est);
-      a.keyIdx = p.idx;
-      let streamed = false;
-      try {
-        const res = await callAgent(p.key && p.key !== a.apiKey ? { ...a, apiKey: p.key } : a, prompt, { ...opts, onText: (d) => { streamed = true; opts.onText?.(d); } });
-        Rate.tokens(a, p.idx, res.usage);
-        return res;
-      } catch (e) {
-        const kind = classify(e, a);
-        if (kind !== 'rate' && kind !== 'daily') throw e;
-        Rate.cool(a, p.idx, retryMs(e), kind === 'daily');
-        if (Rate.keys(a).length > 1) log(`[${a.name}] clave ${p.idx + 1}: ${kind === 'daily' ? 'límite diario' : 'límite por minuto'}; rotando clave.`, 'warn');
-        if (streamed) throw e;
-      }
-    }
-    throw new CoolError(Rate.pick(a, est).wait);
-  }
-  async function testAgent(a) {
-    const withTimeout = async (p, ms = 12000) => {
-      let t; const timeout = new Promise((_, rej) => { t = setTimeout(() => rej(new Error('Tiempo de espera agotado.')), ms); });
-      try { return await Promise.race([p, timeout]); } finally { clearTimeout(t); }
-    };
-    if (a.kind === 'cuenta') {
-      if (!state.bridge.info) throw new Error('Conecta primero el puente de Linux (Hardware y Linux → Puente local).');
-      const st = ((await bridgeFetch('/ia/cuentas')).cuentas || []).find((c) => c.proveedor === a.pid);
-      if (st && !st.instalado) throw new Error(`${CUENTAS[a.pid].tool} no está instalado en tu equipo. En tu terminal: icaro  y luego  /entrar ${CUENTAS[a.pid].cmd}`);
-      const r = await accountChat(a, { system: 'Responde solo: ok', user: 'Responde solo: ok' });
-      return { models: [], msg: `Sesión correcta (${CUENTAS[a.pid].tool}). Respondió: «${r.text.trim().slice(0, 40)}».` };
-    }
-    if (a.kind === 'local' && a.runtime === 'webllm') {
-      await getWebLLM(a.model, (r) => setSheetOut(`Cargando ${a.model}: ${Math.round((r.progress || 0) * 100)}%`, 'run'));
-      return { models: [a.model], msg: 'Modelo cargado en WebGPU.' };
-    }
-    let res, ids = [];
-    if (a.kind === 'local') {
-      const headers = a.apiKey ? { Authorization: `Bearer ${a.apiKey}` } : {};
-      res = await withTimeout(netFetch(a.baseUrl.replace(/\/+$/, '') + '/models', { headers }));
-      if (!res.ok) throw await httpErr(res);
-      const j = await res.json();
-      ids = (j.data || j.models || []).map((m) => m.id || m.name).filter(Boolean);
-      return { models: ids, msg: ids.length ? `OK. ${ids.length} modelo(s) detectados.` : 'OK, sin modelos cargados.' };
-    }
-    if (a.pid === 'gemini') {
-      res = await withTimeout(fetch(`https://generativelanguage.googleapis.com/v1beta/models?pageSize=100&key=${encodeURIComponent(a.apiKey)}`));
-      if (!res.ok) throw await httpErr(res);
-      ids = ((await res.json()).models || []).filter((m) => (m.supportedGenerationMethods || []).includes('generateContent')).map((m) => m.name.replace(/^models\//, ''));
-    } else if (a.pid === 'claude') {
-      res = await withTimeout(fetch(viaProxy('https://api.anthropic.com/v1/models'), { headers: { 'x-api-key': a.apiKey, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' } }));
-      if (!res.ok) throw await httpErr(res);
-      ids = ((await res.json()).data || []).map((m) => m.id);
-    } else if (a.pid === 'openrouter') {
-      res = await withTimeout(fetch('https://openrouter.ai/api/v1/key', { headers: { Authorization: `Bearer ${a.apiKey}` } }));
-      if (!res.ok) throw await httpErr(res);
-      const k = (await res.json()).data || {};
-      const list = await withTimeout(fetch('https://openrouter.ai/api/v1/models'));
-      ids = ['openrouter/free', ...(((await list.json()).data || []).map((m) => m.id).filter((id) => id.endsWith(':free')))];
-      return { models: ids, msg: `Clave válida. ${ids.length - 1} modelo(s) :free.`, rpd: k.is_free_tier === false ? 1000 : undefined };
-    } else {
-      const url = { deepseek: 'https://api.deepseek.com/models', groq: 'https://api.groq.com/openai/v1/models' }[a.pid] || 'https://api.openai.com/v1/models';
-      res = await withTimeout(fetch(viaProxy(url), { headers: { Authorization: `Bearer ${a.apiKey}` } }));
-      if (!res.ok) throw await httpErr(res);
-      ids = ((await res.json()).data || []).map((m) => m.id);
-    }
-    return { models: ids, msg: `Clave válida. ${ids.length} modelo(s).` };
-  }
-  function classify(err, a) {
-    if (err instanceof CoolError) return 'cool';
-    if (err?.name === 'AbortError') return 'abort';
-    if (err instanceof HttpError) {
-      const b = (err.body || '').toLowerCase();
-      if (err.status === 402 || /insufficient|payment required/.test(b)) return 'quota';
-      if (err.status === 429 || /quota|resource_exhausted|rate.?limit/.test(b)) return /per.?day|perday|daily|requests per day/.test(b) ? 'daily' : 'rate';
-      if (err.status === 403 && a?.kind === 'local') return 'cors';
-      if (err.status === 401 || err.status === 403) return 'auth';
-      if (err.status === 404) return 'model';
-      return 'other';
-    }
-    if (err instanceof TypeError) return 'network';
-    return 'other';
-  }
-  function describeError(err, a) {
-    const kind = classify(err, a);
-    switch (kind) {
-      case 'quota': return 'Cuota agotada o límite de velocidad (HTTP 429/402).';
-      case 'rate': return `Límite por minuto (HTTP 429): enfriando ${Math.ceil(retryMs(err) / 1000)} s.`;
-      case 'daily': return 'Límite diario alcanzado (HTTP 429).';
-      case 'cool': return `En enfriamiento ${Math.ceil((err.wait === Infinity ? 0 : err.wait) / 1000)} s.`;
-      case 'cors': return `Origen rechazado (403). Permite ${ORIGIN} en CORS.`;
-      case 'auth': return 'Clave inválida o sin permisos (401/403).';
-      case 'model': return 'Modelo no encontrado (404).';
-      case 'network': return a?.kind === 'local' ? `Sin respuesta en ${a.baseUrl}. Verifica servicio activo y CORS (${ORIGIN}).` : 'Error de red o CORS. Configura un proxy en Ajustes.';
-      default: return err instanceof HttpError ? `HTTP ${err.status}: ${(err.body || '').slice(0, 140)}` : (err?.message || 'Error desconocido.');
-    }
-  }
+  const Rate = { wait: () => 0 };
   function stripThink(t) {
     let s = t.replace(/<think>[\s\S]*?<\/think>/g, '');
     const open = s.indexOf('<think>');
@@ -2056,8 +1642,8 @@
     const ext = (file.split('.').pop() || '').toLowerCase();
     if (ext === 'json') return '';
     if (['py', 'sh', 'rb', 'yml', 'yaml', 'toml', 'r'].includes(ext)) return '\n\n' + text.split('\n').map((l) => '# ' + l).join('\n');
-    if (['md', 'html', 'htm', 'xml', 'svg'].includes(ext)) return `\n\n<!-- ${text.replace(/--/g, '—').replace(/\n/g, ' · ')} -->`;
-    if (['css', 'scss'].includes(ext)) return `\n\n/* ${text.replace(/\*\//g, '').replace(/\n/g, ' · ')} */`;
+    if (['md', 'html', 'htm', 'xml', 'svg'].includes(ext)) return `\n\n`;
+    if (['css', 'scss'].includes(ext)) return `\n\n`;
     return '\n\n' + text.split('\n').map((l) => '// ' + l).join('\n');
   }
   const CHECK_MARK = '[CHECKPOINT ÍCARO';
@@ -2112,22 +1698,6 @@
     }
     saveSettings(); saveProjectSoon(); scheduleRender();
   }
-  async function cooling(task, a, partialText) {
-    if (!state.tasks.includes(task)) return;
-    if (partialText) setPartial(task, partialText);
-    const wait = Rate.wait(a);
-    if (wait === Infinity) return blockTask(task, a, partialText, `${a.name}: límite diario`);
-    task.status = 'pending';
-    if (state.settings.autoRelay && relay(task, a.id, true)) log(`Enfriamiento de ${a.name} (${Math.ceil(wait / 1000)} s): ${task.file} → ${state.agents[task.agent].name}.`, 'info');
-    else log(`${a.name} en enfriamiento ${Math.ceil(wait / 1000)} s · ${task.file} espera.`, 'info');
-    saveProjectSoon(); scheduleRender();
-  }
-  async function exhausted(task, a, partialText) {
-    if (a && !a.unlimited) { if (isReal(a)) a.exhausted = true; else a.tokensLeft = 0; }
-    if (a) { a.status = 'exhausted'; a.statusText = 'Sin cuota'; }
-    await blockTask(task, a, partialText, `${a?.name || 'Agente'} sin cuota`);
-  }
-
   function depsReady(t) {
     if (t.category === 'architecture') return true;
     return state.tasks.filter((x) => x.category === 'architecture').every((x) => x.status === 'done');
@@ -2167,15 +1737,18 @@
   }
   async function runTask(task, run) {
     const a = state.agents[task.agent];
-    task.forceExhaust = false; a.status = 'working';
-    log(`[${a.name}] ejecutando ${task.file}${isReal(a) ? '' : ' (simulado)'}`);
-    scheduleRender();
-    try {
-      if (isReal(a)) await liveTask(task, a, run);
-      else await simTask(task, a, run);
-    } finally { if (a.status === 'working') a.status = 'idle'; }
+    if (!a || !hasCapacity(a)) { await blockTask(task, a, partialOf(task), 'Sin cuota demo'); return; }
+    await simTask(task, a, run);
   }
-  const staleRun = (task, run) => state.runId !== run || !state.tasks.includes(task);
+  const staleRun = (task, run) => state.runId !== run || !state.running || !state.tasks.includes(task) || task.status !== 'working';
+  async function exhausted(task, a, partialText) {
+    task.forceExhaust = false;
+    if (a && !a.unlimited) { a.tokensLeft = 0; a.exhausted = true; a.status = 'idle'; }
+    await blockTask(task, a, partialText, `${a?.name || 'Agente'} sin cuota`);
+  }
+  function openPicker() {
+    document.getElementById('equipo')?.scrollIntoView({ behavior: 'smooth' });
+  }
   async function simTask(task, a, run) {
     if (task.action === 'edit' && task.progress === 0) { await loadBase(task.file).catch(() => {}); task.content = simPatchFor(task); }
     while (task.progress < 100) {
@@ -2197,59 +1770,6 @@
       scheduleRender();
     }
     await completeTask(task, task.action === 'edit' ? applyPatch(state.base.contents[task.file] ?? '', task.content).content : task.content);
-  }
-  async function liveTask(task, a, run) {
-    const ctrl = new AbortController();
-    state.controllers.set(task.id, ctrl);
-    let raw = '';
-    const expected = Math.max(1200, task.tokenCost * 3.4);
-    if (task.action === 'edit') await loadBase(task.file).catch((e) => log(`No se pudo leer ${task.file}: ${e.message}`, 'warn'));
-    const prompt = buildPrompt(task);
-    task.progress = Math.max(task.progress, 2);
-    try {
-      const res = await callWithKeys(a, prompt, { signal: ctrl.signal, onText: (d) => {
-        if (staleRun(task, run)) return;
-        raw += d;
-        const vis = stripThink(raw);
-        task.progress = Math.max(task.progress, Math.min(95, Math.round((vis.length / expected) * 100)));
-        setPartial(task, vis);
-        scheduleRender();
-      } });
-      if (staleRun(task, run)) return;
-      let finalText = cleanOutput(res.text || raw);
-      if (finalText.trim().length < 2) throw new Error('Respuesta vacía.');
-      a.used = (a.used || 0) + (res.usage || Math.ceil((prompt.system.length + prompt.user.length + finalText.length) / 4));
-      if (task.action === 'edit') {
-        const src = state.base.contents[task.file] ?? '';
-        let out = applyPatch(src, finalText);
-        let sent = finalText.length;
-        if (out.failed.length && !out.full) {
-          log(`[${a.name}] ${out.failed.length} bloque(s) SEARCH sin coincidencia en ${task.file}; se pide corrección.`, 'warn');
-          const fix = await callWithKeys(a, { system: PATCH_SYSTEM, user: `${prompt.user}\n\nEstos bloques SEARCH no coinciden literalmente con el archivo. Vuelve a enviarlos copiando el texto exacto:\n${out.failed.map((x) => x.slice(0, 500)).join('\n-----\n')}` }, { signal: ctrl.signal });
-          if (staleRun(task, run)) return;
-          const out2 = applyPatch(out.content, cleanOutput(fix.text));
-          sent += (fix.text || '').length;
-          out = { ...out2, applied: out.applied + out2.applied };
-        }
-        if (!out.applied && !out.full) throw new Error('Ningún bloque SEARCH coincidió con el archivo.');
-        const saved = out.full ? 0 : Math.max(0, Math.round((1 - sent / Math.max(1, out.content.length)) * 100));
-        task.patchInfo = { applied: out.applied, failed: out.failed.length, full: out.full, saved };
-        log(`[${a.name}] parche ${task.file}: ${out.full ? 'archivo completo' : `${out.applied} bloque(s)`}${out.failed.length ? `, ${out.failed.length} sin aplicar` : ''}${saved > 0 ? ` · ~${saved}% menos salida que reescribirlo` : ''}.`, out.failed.length ? 'warn' : 'ok');
-        finalText = out.content;
-      }
-      a.statusText = '';
-      await completeTask(task, finalText);
-    } catch (err) {
-      const kind = task.forceExhaust ? 'quota' : classify(err, a);
-      if (kind === 'abort' || (staleRun(task, run) && kind !== 'quota')) {
-        if (state.tasks.includes(task) && raw) setPartial(task, stripThink(raw));
-        return;
-      }
-      if (kind === 'quota') return exhausted(task, a, stripThink(raw));
-      if (kind === 'rate' || kind === 'daily' || kind === 'cool') return cooling(task, a, stripThink(raw));
-      a.status = 'error'; a.statusText = describeError(err, a);
-      await blockTask(task, a, stripThink(raw), `${a.name}: ${a.statusText}`);
-    } finally { state.controllers.delete(task.id); }
   }
   async function startEngine() {
     if (state.running || state.planning) return;
@@ -2579,55 +2099,6 @@ echo "== Listo: \${#FILES[@]} archivo(s) copiados. Respaldo de lo reemplazado: $
       'Para una prueba real: conecta el puente local o ejecuta icaro_sandbox.sh (pestaña Consola).',
     ].join('\n');
   }
-  function pickFixer(file) {
-    const fx = state.settings.autofix;
-    const task = state.tasks.find((t) => t.file === file);
-    const pref = [state.agents[fx.agent], state.agents[task?.agent], ...agentList().filter((a) => a.skills?.includes('logic')), ...agentList()];
-    return pref.find((a) => a && isReal(a) && hasCapacity(a) && a.status !== 'error') || null;
-  }
-  function suspectsFrom(trace, files) {
-    const names = [...new Set([...Object.keys(files), ...state.base.tree.map((f) => f.path)])];
-    const escRe = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const stem = (n) => escRe(n.split('/').pop().replace(/\.[^.]+$/, ''));
-    const hit = names.filter((n) => trace.includes(n) || new RegExp(`(^|[\\s/"'(])${escRe(n.split('/').pop())}\\b`).test(trace)
-      || new RegExp(`(^|[^\\w.])${stem(n)}\\.[A-Za-z_]|\\b(import|from)\\s+${stem(n)}\\b`).test(trace));
-    const pool = hit.length ? hit : Object.keys(files).filter((n) => !/\.(md|txt|json|csv)$/i.test(n));
-    const pos = (n) => Math.max(trace.lastIndexOf(n), trace.lastIndexOf(n.split('/').pop()));
-    return pool.sort((x, y) => Number(y in files) - Number(x in files) || pos(y) - pos(x)).slice(0, 3);
-  }
-  async function autoFix(result, attempt) {
-    const fx = state.settings.autofix;
-    const trace = `${result.stderr || ''}\n${result.stdout || ''}`.trim().slice(-6000);
-    const files = completedFiles();
-    const goal = $('#projectPrompt').value.trim() || 'Proyecto';
-    let changed = false;
-    for (const file of suspectsFrom(trace, files)) {
-      const a = pickFixer(file);
-      if (!a) { log('Auto-corrección: hace falta un agente en modo Real con cuota disponible.', 'warn'); return changed; }
-      if (files[file] === undefined) await loadBase(file).catch(() => {});
-      const src = files[file] ?? state.base.contents[file];
-      if (src === undefined) continue;
-      const task = state.tasks.find((t) => t.file === file);
-      const contracts = task ? contractsFor(task) : '';
-      const user = `Proyecto: ${goal}\n\nComando de prueba: ${state.bridge.info?.cmd || ''}\nSalida de las pruebas (intento ${attempt}/${fx.max}):\n${trace}\n\n${contracts ? `Contratos de otros archivos:\n${contracts}\n\n` : ''}Archivo: "${file}"\n<<<ARCHIVO\n${src}\nARCHIVO>>>\n\nCorrige este archivo para que las pruebas pasen. Si el error no está en este archivo, responde sin bloques.`;
-      a.status = 'working'; scheduleRender();
-      try {
-        const res = await callWithKeys(a, { system: PATCH_SYSTEM, user }, {});
-        a.used = (a.used || 0) + (res.usage || Math.ceil((user.length + (res.text || '').length) / 4));
-        const out = applyPatch(src, cleanOutput(res.text || ''));
-        if (!(out.applied || out.full) || out.content === src) { log(`[${a.name}] sin cambios en ${file}.`, 'info'); continue; }
-        if (files[file] === undefined) await backupDisk(file, src);
-        const prev = state.files[file];
-        state.files[file] = { content: out.content, agent: a.id, partial: false, savedToDisk: await writeDisk(file, out.content), updatedAt: clock(), patch: { applied: out.applied, full: out.full }, contract: 0, fixes: (prev?.fixes || 0) + 1 };
-        if (task) { task.content = out.content; task.contract = extractContract(file, out.content); state.files[file].contract = task.contract.length; }
-        log(`[${a.name}] auto-corrección ${attempt}/${fx.max}: ${file} (${out.full ? 'archivo completo' : `${out.applied} bloque(s)`}).`, 'ok');
-        changed = true;
-      } catch (e) { log(`[${a.name}] auto-corrección: ${describeError(e, a)}`, 'warn'); }
-      finally { if (a.status === 'working') a.status = 'idle'; scheduleRender(); }
-    }
-    saveProjectSoon();
-    return changed;
-  }
   function showTestResult(r, attempt) {
     const ok = r.returncode === 0;
     $('#lxOutLabel').textContent = (ok ? 'Pruebas superadas' : `Pruebas fallidas (código ${r.returncode})`) + (attempt ? ` · ${attempt} corrección(es)` : '');
@@ -2641,43 +2112,18 @@ echo "== Listo: \${#FILES[@]} archivo(s) copiados. Respaldo de lo reemplazado: $
     log(`Sandbox (${state.bridge.info.backend}): ${ok ? 'pruebas superadas' : 'pruebas fallidas'}.`, ok ? 'ok' : 'warn');
   }
   async function testInSandbox() {
-    let files = completedFiles();
-    state.lxPendingDiff = false;
-    state.lxTested = null;
-    if (!Object.keys(files).length) { toast('Todavía no hay archivos terminados para probar.', 'warn'); renderLinuxPanel(); return; }
-    if (!state.bridge.info) { previewSandbox(files); renderLinuxPanel(); return; }
-    const btn = $('#btnLxTest');
-    const fx = state.settings.autofix;
-    btn.disabled = true;
-    let attempt = 0;
+    const files = completedFiles();
+    if (!Object.keys(files).length) { toast('No hay archivos listos.', 'warn'); return; }
+    if (!state.bridge.info) { previewSandbox(files); return; }
+    const btn = $('#btnLxTest'); btn.disabled = true;
     try {
-      while (true) {
-        $('#lxOutLabel').textContent = attempt ? `Auto-corrección ${attempt}/${fx.max} · probando de nuevo…` : 'Ejecutando en el sandbox real…';
-        $('#lxOut').textContent = `$ ${state.bridge.info.cmd || '(sin comando)'}`;
-        const r = await bridgeFetch('/sandbox/test', { files });
-        showTestResult(r, attempt);
-        if (r.returncode === 0) {
-          if (r.puede_aplicar) {
-            state.lxTested = files;
-            state.lxPendingDiff = true;
-            if (!state.settings.linux.permConfirm) await applyChanges();
-          }
-          break;
-        }
-        if (!fx.on) break;
-        if (attempt >= fx.max) { log(`Auto-corrección: las pruebas siguen fallando tras ${attempt} intento(s).`, 'warn'); break; }
-        attempt++;
-        $('#lxOutLabel').textContent = `Auto-corrección ${attempt}/${fx.max} · enviando la traza…`;
-        if (!(await autoFix(r, attempt))) { log('Auto-corrección: ningún archivo cambió; se detiene.', 'warn'); break; }
-        files = completedFiles();
-      }
-    } catch (e) {
-      $('#lxOutLabel').textContent = 'Error del puente';
-      $('#lxOut').textContent = e.message;
-    } finally {
-      btn.disabled = false;
+      const r = await bridgeFetch('/sandbox/test', { files });
+      showTestResult(r, 1);
+      state.lxTested = r.returncode === 0 ? files : null;
+      state.lxPendingDiff = !!r.puede_aplicar;
       renderLinuxPanel();
-    }
+    } catch (e) { toast(e.message, 'error'); }
+    finally { btn.disabled = false; }
   }
   async function applyChanges() {
     if (!state.lxTested) return;
@@ -2709,6 +2155,7 @@ echo "== Listo: \${#FILES[@]} archivo(s) copiados. Respaldo de lo reemplazado: $
     ollama: ['Ollama', 'qwen2.5-coder:7b'], lmstudio: ['LM Studio', ''], llamacpp: ['llama.cpp', ''],
     openrouter: ['OpenRouter', 'openrouter/free'], groq: ['Groq', 'openai/gpt-oss-120b'], gemini: ['Gemini', PROVIDERS.gemini.defaultModel],
     deepseek: ['DeepSeek', PROVIDERS.deepseek.defaultModel], openai: ['OpenAI', PROVIDERS.chatgpt.defaultModel], claude: ['Claude', PROVIDERS.claude.defaultModel],
+    red: ['Otro equipo de tu red', 'pc-salon'],
   };
   const LAB_ACCESS = [['red', 'Internet'], ['git', 'Git'], ['github', 'GitHub'], ['ssh', 'SSH'], ['gpu', 'GPU'], ['pantalla', 'Pantalla'], ['sonido', 'Sonido'], ['usb', 'USB'], ['camara', 'Cámara'], ['host', 'Sin sandbox']];
   const LAB_SENSITIVE = ['red', 'github', 'ssh', 'host'];
@@ -2925,13 +2372,6 @@ echo "== Listo: \${#FILES[@]} archivo(s) copiados. Respaldo de lo reemplazado: $
     Art.set(o.pct / 100, state.running);
   }
   function renderTopbar() {
-    const live = state.settings.liveMode;
-    $('#modeDot').classList.toggle('live', live);
-    $('#modeLabel').textContent = live ? 'Real' : 'Simulado';
-    $('#heroMode').textContent = live ? 'Real (peticiones HTTP a agentes configurados)' : 'Simulado (sin consumo de tokens)';
-    $('#plannerNote').textContent = live
-      ? (pickPlanner() ? `Modo Real: ${pickPlanner().name} genera el plan JSON.` : 'Modo Real: agrega un agente con API key o local.')
-      : 'Simulado: sin peticiones externas.';
   }
   function renderHero(o) {
     $('#stAgents').textContent = agentList().length;
@@ -2977,66 +2417,31 @@ echo "== Listo: \${#FILES[@]} archivo(s) copiados. Respaldo de lo reemplazado: $
     }).join('');
   }
   function agentTile(a) {
-    const working = state.tasks.some((t) => t.status === 'working' && t.agent === a.id);
-    const real = isReal(a);
-    let dot = 'ok', cls = '';
-    if (working) { dot = 'working'; cls = 'working'; }
-    else if (a.status === 'error') dot = 'error';
-    else if (!hasCapacity(a)) { dot = 'exhausted'; cls = 'exhausted'; }
-    else if (Rate.wait(a) > 0) dot = 'exhausted';
-    else if (!real) dot = 'idle';
-    const mode = a.kind === 'local' ? (a.runtime === 'webllm' ? 'WebGPU' : (a.model || 'sin modelo')) : a.kind === 'cuenta' ? (state.bridge.info ? 'vía puente' : 'sin puente') : (a.apiKey ? a.model : 'Demo');
-    let quota = '', pct = 100;
-    if (a.unlimited) {
-      quota = a.kind === 'cuenta' ? 'Límites de tu plan' : '∞ local';
-      if (real) { const w = Rate.wait(a); if (w > 0) quota = w === Infinity ? 'Límite diario' : `Enfriando ${Math.ceil(w / 1000)} s`; }
-    } else if (real) {
-      const w = Rate.wait(a), u = Rate.usage(a), n = u.reduce((x, k) => x + k.n, 0), cap = a.rpd * u.length;
-      quota = a.exhausted ? 'Sin cuota' : w === Infinity ? 'Límite diario' : w > 0 ? `Enfriando ${Math.ceil(w / 1000)} s` : cap ? `${n}/${cap} hoy` : `${fmtTok(a.used || 0)} usados`;
-      if (u.length > 1) quota += ` · ${u.length} claves`;
-      pct = a.exhausted || w === Infinity ? 0 : cap ? Math.max(0, 100 - Math.round((n / cap) * 100)) : 100;
-    } else {
-      quota = `${fmtTok(a.tokensLeft)} tok`;
-      pct = Math.round((a.tokensLeft / a.maxTokens) * 100);
-    }
-    const note = a.statusText ? `<span class="tile-meta" style="color:${a.status === 'error' ? '#f0a199' : 'var(--bone-2)'}">${esc(a.statusText)}</span>` : `<span class="tile-meta">${esc(quota)}</span>`;
-    return `<button type="button" class="tile ${cls}" data-agent="${esc(a.id)}">
-      ${tileIcon(a.color, a.glyph, `<i class="dot ${dot}"></i>${a.kind === 'local' ? '<span class="corner">LOCAL</span>' : a.kind === 'cuenta' ? '<span class="corner">CUENTA</span>' : ''}`)}
+    const pct = a.unlimited ? 100 : Math.max(0, Math.round((a.tokensLeft / a.maxTokens) * 100));
+    const st = a.status === 'error' ? 'error' : a.status === 'working' ? 'working' : a.exhausted || !hasCapacity(a) ? 'exhausted' : 'idle';
+    const meter = a.unlimited ? 'local · sin cuota' : `${fmtTok(a.tokensLeft)} tok demo`;
+    return `<div class="tile ${st}" data-id="${esc(a.id)}" title="${esc(a.name)} · ${esc(meter)}">
+      <span class="tile-icon" style="--c:${esc(a.color)}">${logoSvg(a.glyph)}<span class="dot ${st}"></span>${a.unlimited ? '<span class="corner">LOCAL</span>' : ''}</span>
       <span class="tile-name">${esc(a.name)}</span>
-      <span class="tile-meta">${esc(mode)}</span>
+      <span class="tile-meta">${esc(a.model || a.provider)}</span>
       <span class="tile-quota"><i style="width:${pct}%;background:${esc(a.color)}"></i></span>
-      ${note}
-    </button>`;
+    </div>`;
   }
-  let squadSig = '';
+  let squadSig = '', tasksSig = '';
   function renderSquad() {
     const agents = agentList();
-    const working = state.tasks.filter((t) => t.status === 'working').map((t) => t.agent).join(',');
-    const sig = JSON.stringify([agents.map((a) => [a.id, a.name, a.model, a.apiKey ? 1 : 0, (a.extraKeys || []).length, a.status, a.statusText, a.exhausted, Math.round(a.tokensLeft === Infinity ? -1 : a.tokensLeft), Math.round(a.used || 0), Math.ceil(Math.min(Rate.wait(a), 1e9) / 1000), Rate.usage(a).map((k) => k.n).join()]), working, state.settings.liveMode, !!state.bridge.info]);
+    const sig = JSON.stringify(agents.map((a) => [a.id, a.status, a.tokensLeft, a.exhausted]));
     if (sig === squadSig) return;
     squadSig = sig;
-    const cloud = agents.filter((a) => a.kind === 'cloud');
-    const local = agents.filter((a) => a.kind === 'local');
-    const cuentas = agents.filter((a) => a.kind === 'cuenta');
-    const missing = Object.keys(PROVIDERS).filter((pid) => !state.agents[pid]);
-    let html = '';
     if (!agents.length) {
-      html += `<div class="empty-squad"><p><strong>Sin agentes</strong>Conecta una API, un runtime local o carga 4 en demo.</p>
-        <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn btn-sm btn-solid" data-act="demo-all">Cargar 4 en demo</button><button type="button" class="btn btn-sm" data-act="add-local">${icon('plug')}IA local</button></div></div>`;
+      $('#squad').innerHTML = `<div class="empty-squad">
+        <p>Modo demostración web. Para usar tus claves o cuentas de IA, abre <span class="mono">icaro app</span> en Linux.</p>
+        <div class="btns"><button type="button" class="btn btn-solid btn-sm" data-act="demo-all">Cargar agentes demo</button>
+        <a class="btn btn-sm" href="#hardware">Instalar app Linux</a></div></div>`;
+      return;
     }
-    html += `<div class="squad-group"><div class="eyebrow">Nube · ${cloud.length}/${Object.keys(PROVIDERS).length}</div><div class="squad">`;
-    html += cloud.map(agentTile).join('');
-    html += missing.map((pid) => { const p = PROVIDERS[pid]; return `<button type="button" class="tile off" data-provider="${pid}" title="${esc(p.bestFor)}">${tileIcon(p.color, p.glyph)}<span class="tile-name">${esc(p.name)}</span><span class="tile-meta">${esc(CATEGORY_META[p.ideal].label)}</span><span class="tile-meta" style="color:var(--bone-2)">+ Configurar</span></button>`; }).join('');
-    html += `</div></div><div class="squad-group"><div class="eyebrow">Local · ${local.length}</div><div class="squad">`;
-    html += local.map(agentTile).join('');
-    html += `<button type="button" class="tile tile-add" data-act="add-local"><span class="tile-icon dashed">${icon('plug')}</span><span class="tile-name">Runtime local</span><span class="tile-meta">Ollama · LM Studio…</span></button>`;
-    html += `</div></div><div class="squad-group"><div class="eyebrow">Con tu cuenta · ${cuentas.length}</div><div class="squad">`;
-    html += cuentas.map(agentTile).join('');
-    html += `<button type="button" class="tile tile-add" data-act="add-cuenta"><span class="tile-icon dashed">${icon('plug')}</span><span class="tile-name">Iniciar sesión</span><span class="tile-meta">ChatGPT · Claude · Google…</span></button>`;
-    html += `</div></div>`;
-    $('#squad').innerHTML = html;
+    $('#squad').innerHTML = `<div class="squad-group"><div class="eyebrow">Agentes de demostración · ${agents.length}</div><div class="squad">${agents.map(agentTile).join('')}</div></div>`;
   }
-  let tasksSig = '';
   function renderTasks() {
     const box = $('#tasks');
     if (!state.tasks.length) { tasksSig = ''; box.innerHTML = '<div class="empty">Sin subtareas. Elige una plantilla o pulsa «Dividir tareas».</div>'; return; }
@@ -3121,7 +2526,7 @@ echo "== Listo: \${#FILES[@]} archivo(s) copiados. Respaldo de lo reemplazado: $
   }
   function renderGuide() {
     const cards = Object.values(PROVIDERS).map((p) => `<div><div style="display:flex;gap:10px;align-items:center"><span class="mini" style="--c:${p.color}">${logoSvg(p.glyph)}</span><div><h4>${esc(p.name)}</h4><span class="eyebrow">${esc(p.provider)} · ${esc(CATEGORY_META[p.ideal].label)}</span></div></div><p style="color:var(--bone-2)">${esc(p.bestFor)}</p><p>${esc(p.why)}</p></div>`);
-    cards.push(`<div><div style="display:flex;gap:10px;align-items:center"><span class="mini" style="--c:#0ea5c6">${logoSvg('ollama')}</span><div><h4>Runtimes locales</h4><span class="eyebrow">Ollama · LM Studio · llama.cpp · WebLLM</span></div></div><p style="color:var(--bone-2)">Ejecución sin límite de cuota</p><p>Sirven como respaldo automático ante errores 429/402 o como motor principal en privacidad local.</p></div>`);
+    cards.push(`<div><div style="display:flex;gap:10px;align-items:center"><span class="mini" style="--c:#0ea5c6">${logoSvg('ollama')}</span><div><h4>Runtimes locales y en red</h4><span class="eyebrow">Ollama · LM Studio · llama.cpp · otro equipo</span></div></div><p style="color:var(--bone-2)">Ejecución sin límite de cuota</p><p>Sirven como respaldo automático ante errores 429/402 o como motor principal en privacidad local.</p></div>`);
     $('#paneGuide').innerHTML = cards.join('');
   }
   function renderControls() {
@@ -3150,7 +2555,6 @@ echo "== Listo: \${#FILES[@]} archivo(s) copiados. Respaldo de lo reemplazado: $
         <div class="tags">${r.tags.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>
         <div class="acts">
           <a class="btn btn-xs" href="${esc(r.url)}" target="_blank" rel="noopener">Abrir ${icon('ext')}</a>
-          ${r.preset ? `<button type="button" class="btn btn-xs btn-solid" data-respreset="${r.preset}">${icon('plug')}Conectar</button>` : ''}
         </div>
       </div>
     </article>`).join('') || '<div class="empty" style="grid-column:1/-1;border-right:1px solid var(--line-2);border-bottom:1px solid var(--line-2)">Sin resultados.</div>';
@@ -3159,201 +2563,6 @@ echo "== Listo: \${#FILES[@]} archivo(s) copiados. Respaldo de lo reemplazado: $
 
   function openModal(id) { const m = $('#' + id); m.classList.add('open'); m.setAttribute('aria-hidden', 'false'); setTimeout(() => m.querySelector('input,select,textarea,button:not(.close)')?.focus(), 40); }
   function closeModal(id) { const m = $('#' + id); m.classList.remove('open'); m.setAttribute('aria-hidden', 'true'); }
-  function openPicker(focus) {
-    const cloud = Object.entries(PROVIDERS).map(([pid, p]) => `<button type="button" class="tile ${state.agents[pid] ? '' : 'off'}" data-pick-cloud="${pid}">${tileIcon(p.color, p.glyph, (state.agents[pid] ? '<i class="dot ok"></i>' : '') + (p.free ? '<span class="corner">GRATIS</span>' : ''))}<span class="tile-name">${esc(p.name)}</span><span class="tile-meta">${esc(CATEGORY_META[p.ideal].label)}</span></button>`).join('');
-    const local = Object.entries(LOCAL_PRESETS).map(([k, p]) => {
-      const noGpu = k === 'webllm' && !navigator.gpu;
-      const meta = k === 'webllm' ? (noGpu ? 'Requiere WebGPU' : 'Navegador') : p.baseUrl.replace('http://', '');
-      return `<button type="button" class="tile" data-pick-local="${k}" ${noGpu ? 'disabled' : ''}>${tileIcon(p.color, p.glyph, '<span class="corner">LOCAL</span>')}<span class="tile-name">${esc(p.name)}</span><span class="tile-meta">${esc(meta)}</span></button>`;
-    }).join('');
-    const cuentas = Object.entries(CUENTAS).map(([pid, c]) => `<button type="button" class="tile ${state.agents[pid] ? '' : 'off'}" data-pick-cuenta="${pid}">${tileIcon(c.color, c.glyph, (state.agents[pid] ? '<i class="dot ok"></i>' : '') + '<span class="corner">CUENTA</span>')}<span class="tile-name">${esc(c.name)}</span><span class="tile-meta">${esc(c.tool)}</span></button>`).join('');
-    $('#pickerBody').innerHTML = `
-      <div ${focus === 'local' ? 'style="order:2"' : ''}><div class="eyebrow" style="margin-bottom:16px">Nube (API key o demo)</div><div class="picker">${cloud}</div></div>
-      <div><div class="eyebrow" style="margin-bottom:16px">Local (sin cuota)</div><div class="picker">${local}</div></div>
-      <div ${focus === 'cuenta' ? 'style="order:-1"' : ''}><div class="eyebrow" style="margin-bottom:16px">Con tu cuenta (sin API · vía puente de Linux)</div><div class="picker">${cuentas}</div></div>`;
-    openModal('pickerModal');
-  }
-
-  let draft = null, draftIsNew = false;
-  function setSheetOut(msg, cls = '') { const o = $('#sheetOut'); if (o) { o.textContent = msg; o.className = 'out ' + cls; } }
-  function openAgentSheet(opts) {
-    if (opts.cuenta) { draft = state.agents[opts.cuenta] ? { ...state.agents[opts.cuenta], skills: [...state.agents[opts.cuenta].skills] } : newAccountAgent(opts.cuenta); draftIsNew = !state.agents[opts.cuenta]; renderAgentSheet(); openModal('agentModal'); return; }
-    if (opts.id && state.agents[opts.id]) { draft = { ...state.agents[opts.id], skills: [...(state.agents[opts.id].skills || [])] }; draftIsNew = false; }
-    else if (opts.pid) { draft = state.agents[opts.pid] ? { ...state.agents[opts.pid] } : newCloudAgent(opts.pid); draftIsNew = !state.agents[opts.pid]; }
-    else { draft = newLocalAgent(opts.preset || 'ollama'); draftIsNew = true; }
-    renderAgentSheet(); openModal('agentModal');
-  }
-  function localHelp(preset) {
-    const o = ORIGIN;
-    const H = {
-      ollama: `<div class="code">${esc(`# Linux systemd: sudo systemctl edit ollama\n[Service]\nEnvironment="OLLAMA_ORIGINS=${o}"\n# O ejecución directa:\nOLLAMA_ORIGINS="${o}" ollama serve`)}</div>`,
-      lmstudio: `<p style="margin:0">Inicia el servidor en puerto 1234 con <b>Enable CORS</b> o ejecuta <span class="mono">lms server start --cors</span>.</p>`,
-      llamacpp: `<p style="margin:0">Ejecuta <span class="mono">llama-server -m modelo.gguf --port 8080</span>.</p>`,
-      jan: `<p style="margin:0">Activa <b>Local API Server</b> (puerto 1337) y copia la clave definida.</p>`,
-      custom: `<p style="margin:0">URL base terminada en <span class="mono">/v1</span> con CORS habilitado para <span class="mono">${esc(o)}</span>.</p>`,
-      webllm: `<p style="margin:0">Requiere WebGPU activado en Hardware. Descarga el modelo a caché local del navegador.</p>`,
-    };
-    return H[preset] || H.custom;
-  }
-  function limitFields(a) {
-    const u = isReal(a) ? Rate.usage(a) : [];
-    const used = u.length ? `<div class="muted mono" style="font-size:11.5px">Hoy: ${u.map((k, i) => `#${i + 1} ${k.n}${a.rpd ? '/' + a.rpd : ''}${k.full ? ' (lleno)' : k.cool ? ` (${Math.ceil(k.cool / 1000)} s)` : ''}`).join(' · ')}</div>` : '';
-    return `<div class="row3">
-        <div><label class="lbl eyebrow" for="fRpm">Peticiones / min</label><input id="fRpm" class="field mono" type="number" min="0" value="${a.rpm || 0}" /></div>
-        <div><label class="lbl eyebrow" for="fRpd">Peticiones / día</label><input id="fRpd" class="field mono" type="number" min="0" value="${a.rpd || 0}" /></div>
-        <div><label class="lbl eyebrow" for="fTpm">Tokens / min</label><input id="fTpm" class="field mono" type="number" min="0" value="${a.tpm || 0}" /></div>
-      </div>${used}`;
-  }
-  function accountSheet(a) {
-    const c = CUENTAS[a.pid];
-    $('#agentTitle').textContent = `Agente con tu cuenta // ${c.name}`;
-    const bridge = state.bridge.info;
-    $('#agentSheet').innerHTML = `<div class="sheet-body">
-        <div class="agent-hero">${tileIcon(a.color, a.glyph, '<span class="corner">CUENTA</span>')}<div><h3>${esc(c.name)}</h3><p>${esc(c.tool)} · ${esc(c.plan)}</p></div></div>
-        <div class="help"><h5 class="eyebrow">Cómo funciona</h5><p style="margin:0">Sin claves de API: la página envía cada petición al puente de Linux (<span class="mono">icaro</span>) y este usa la herramienta oficial <b>${esc(c.tool)}</b> con la sesión que iniciaste en tu equipo. Las peticiones cuentan contra los límites de tu plan.</p></div>
-        <div class="help"><h5 class="eyebrow">Iniciar sesión (una vez, en tu terminal)</h5><div class="code"><button class="btn btn-xs cp" type="button" data-copy><svg data-i="copy"></svg>Copiar</button><span>icaro\n/entrar ${esc(c.cmd)}</span></div>
-          <p class="muted" style="margin:8px 0 0;font-size:12.5px">O en la app Ícaro: IAs → «Con tu cuenta · sin API» → Instalar e iniciar sesión.</p></div>
-        <div class="row2"><div><label class="lbl eyebrow" for="fModel">Modelo (opcional)</label><input id="fModel" class="field mono" value="${esc(a.model)}" placeholder="predeterminado de tu cuenta" /></div>
-          <div><span class="lbl eyebrow">Puente</span><div class="field mono" style="display:flex;align-items:center">${bridge ? 'conectado' : 'desconectado'}</div></div></div>
-        <div><span class="lbl eyebrow">Categorías asignables</span><div class="skills">${Object.entries(CATEGORY_META).map(([k, x]) => `<button type="button" class="skill ${a.skills.includes(k) ? 'on' : ''}" data-skill="${k}">${esc(x.label)}</button>`).join('')}</div></div>
-        <div class="out ${bridge ? '' : 'err'}" id="sheetOut">${esc(a.statusText || (bridge ? '' : 'Conecta el puente de Linux para usar tu cuenta (Hardware y Linux → Puente local).'))}</div>
-      </div>
-      <div class="sheet-foot">
-        ${!draftIsNew ? `<button type="button" class="btn btn-sm btn-danger left" data-act="remove">${icon('trash')}Quitar</button>` : ''}
-        <button type="button" class="btn btn-sm" data-act="test">${icon('refresh')}Probar sesión</button>
-        <button type="button" class="btn btn-sm btn-solid" data-act="save">${draftIsNew ? 'Conectar' : 'Guardar'}</button>
-      </div>`;
-    hydrateIcons($('#agentSheet'));
-  }
-  function renderAgentSheet() {
-    const a = draft;
-    if (a.kind === 'cuenta') { accountSheet(a); return; }
-    const isLocal = a.kind === 'local';
-    const isWeb = isLocal && a.runtime === 'webllm';
-    const p = isLocal ? LOCAL_PRESETS[a.preset] : PROVIDERS[a.pid];
-    $('#agentTitle').textContent = `${isLocal ? 'Agente local' : 'Agente nube'} // ${a.name}`;
-    let fields = '';
-    if (isLocal) {
-      fields += `<div class="row2">
-        <div><label class="lbl eyebrow" for="fPreset">Runtime</label><select id="fPreset" class="field">${Object.entries(LOCAL_PRESETS).map(([k, x]) => `<option value="${k}" ${k === a.preset ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
-        <div><label class="lbl eyebrow" for="fName">Nombre</label><input id="fName" class="field" value="${esc(a.name)}" maxlength="28" /></div></div>`;
-      if (!isWeb) {
-        fields += `<div><label class="lbl eyebrow" for="fBase">URL base (/v1)</label><input id="fBase" class="field mono" value="${esc(a.baseUrl)}" /></div>
-          <div class="row2"><div><label class="lbl eyebrow" for="fModel">Modelo</label><input id="fModel" class="field mono" list="modelList" value="${esc(a.model)}" placeholder="${esc(p.example || 'nombre-del-modelo')}" /><datalist id="modelList"></datalist></div>
-          <div><label class="lbl eyebrow" for="fKey">Clave ${p.needsKey ? '(requerida)' : '(opcional)'}</label><input id="fKey" class="field mono" type="password" value="${esc(a.apiKey)}" autocomplete="off" /></div></div>
-          ${limitFields(a)}`;
-      } else {
-        fields += `<div><label class="lbl eyebrow" for="fModel">Modelo WebLLM</label><select id="fModel" class="field mono">${[...new Set([a.model, ...WEBLLM_MODELS].filter(Boolean))].map((m) => `<option ${m === a.model ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select></div>`;
-      }
-      fields += `<div><span class="lbl eyebrow">Categorías asignables</span><div class="skills">${Object.entries(CATEGORY_META).map(([k, c]) => `<button type="button" class="skill ${a.skills.includes(k) ? 'on' : ''}" data-skill="${k}">${esc(c.label)}</button>`).join('')}</div></div>
-        <div class="help"><h5 class="eyebrow">Configuración rápida</h5>${localHelp(a.preset)}</div>`;
-    } else {
-      fields += `<div><label class="lbl eyebrow" for="fKey">API Key</label><input id="fKey" class="field mono" type="password" value="${esc(a.apiKey)}" placeholder="${esc(p.placeholder)}" autocomplete="off" /></div>
-        <div><label class="lbl eyebrow" for="fKeys">Claves adicionales (una por línea)</label><textarea id="fKeys" class="field mono keys-area" rows="2" spellcheck="false" autocomplete="off">${esc((a.extraKeys || []).join('\n'))}</textarea></div>
-        <div><label class="lbl eyebrow" for="fModel">Modelo</label><input id="fModel" class="field mono" list="modelList" value="${esc(a.model)}" placeholder="${esc(p.defaultModel)}" /><datalist id="modelList"></datalist></div>
-        ${limitFields(a)}
-        ${a.pid === 'openrouter' ? `<div class="help"><h5 class="eyebrow">Sin copiar claves</h5><p style="margin:0 0 10px">Inicia sesión en OpenRouter y autoriza a Ícaro: OpenRouter crea una clave de tu cuenta y la página la recibe sola.</p><button type="button" class="btn btn-sm btn-solid" data-act="or-login">${icon('plug')}Iniciar sesión con OpenRouter</button></div>` : ''}
-        ${!['gemini', 'openrouter'].includes(a.pid) ? `<div class="help"><p style="margin:0">Si el navegador bloquea CORS, añade un proxy en <button type="button" class="linkish" data-act="open-settings">Ajustes</button>.</p></div>` : ''}`;
-    }
-    $('#agentSheet').innerHTML = `<div class="sheet-body">
-        <div class="agent-hero">${tileIcon(a.color, a.glyph, isLocal ? '<span class="corner">LOCAL</span>' : '')}<div><h3>${esc(a.name)}</h3><p>${esc(a.provider)} · ${esc(isLocal ? 'Sin cuota' : p.bestFor)}</p></div></div>
-        ${fields}
-        <div class="out" id="sheetOut">${esc(a.statusText || '')}</div>
-      </div>
-      <div class="sheet-foot">
-        ${!draftIsNew ? `<button type="button" class="btn btn-sm btn-danger left" data-act="remove">${icon('trash')}Quitar</button>` : ''}
-        <button type="button" class="btn btn-sm" data-act="test">${icon('refresh')}${isWeb ? 'Cargar' : 'Probar'}</button>
-        ${!isLocal ? `<button type="button" class="btn btn-sm" data-act="demo">Usar en demo</button>` : ''}
-        <button type="button" class="btn btn-sm btn-solid" data-act="save">${draftIsNew ? 'Conectar' : 'Guardar'}</button>
-      </div>`;
-  }
-  function readSheet() {
-    const a = draft, v = (id) => $('#' + id)?.value.trim();
-    if ($('#fName')) a.name = v('fName') || LOCAL_PRESETS[a.preset]?.name || a.name;
-    if ($('#fBase')) a.baseUrl = v('fBase');
-    if ($('#fModel')) a.model = v('fModel');
-    if ($('#fKey')) a.apiKey = v('fKey');
-    if ($('#fKeys')) a.extraKeys = [...new Set($('#fKeys').value.split(/\s+/).filter((k) => k && k !== a.apiKey))];
-    const num = (id) => Math.max(0, Math.floor(Number(v(id)) || 0));
-    if ($('#fRpm')) { a.rpm = num('fRpm'); a.rpd = num('fRpd'); a.tpm = num('fTpm'); }
-  }
-  async function sheetTest() {
-    readSheet();
-    const a = draft;
-    if (a.kind === 'cloud' && !a.apiKey) { setSheetOut('Ingresa una API key.', 'err'); return; }
-    if (a.kind === 'local' && a.runtime !== 'webllm' && !/^https?:\/\//.test(a.baseUrl)) { setSheetOut('URL base inválida.', 'err'); return; }
-    if (a.runtime === 'webllm' && !state.settings.gpu) { state.settings.gpu = true; $('#toggleGpu').checked = true; saveSettings(); }
-    setSheetOut('Probando…', 'run');
-    try {
-      const r = await testAgent(a);
-      if (r.models?.length && $('#modelList')) $('#modelList').innerHTML = r.models.slice(0, 200).map((m) => `<option value="${esc(m)}">`).join('');
-      if (a.kind === 'local' && a.runtime !== 'webllm' && !a.model && r.models?.length) { a.model = r.models[0]; $('#fModel').value = a.model; }
-      if (r.rpd && $('#fRpd')) { a.rpd = r.rpd; $('#fRpd').value = r.rpd; }
-      a.status = 'ok'; a.statusText = '';
-      setSheetOut(r.msg, 'ok');
-    } catch (e) { setSheetOut(describeError(e, a), 'err'); }
-  }
-  function sheetSave(asDemo) {
-    readSheet();
-    const a = draft;
-    if (a.kind === 'cuenta') {
-      if (!a.skills.length) a.skills = [CUENTAS[a.pid].ideal];
-    } else if (a.kind === 'cloud') {
-      if (asDemo) a.apiKey = '';
-      else if (!a.apiKey) { setSheetOut('Ingresa una API key o pulsa «Usar en demo».', 'err'); return; }
-      if (!a.model) a.model = PROVIDERS[a.pid].defaultModel;
-    } else {
-      if (a.runtime !== 'webllm' && !a.model) { setSheetOut('Indica un modelo.', 'err'); return; }
-      if (!a.skills.length) a.skills = ['logic'];
-    }
-    a.status = a.status === 'error' || a.status === 'exhausted' ? 'idle' : a.status;
-    a.exhausted = false;
-    const becameReal = (a.kind === 'local' || a.kind === 'cuenta' || a.apiKey) && !state.settings.liveMode;
-    state.agents[a.id] = Object.assign(state.agents[a.id] || {}, a);
-    if (becameReal) { state.settings.liveMode = true; toast('Modo Real activado.', 'info'); }
-    log(`Agente guardado: ${a.name}.`, 'ok');
-    closeModal('agentModal');
-    applyStrategy(false);
-  }
-
-  const bytesB64url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  async function openrouterLogin() {
-    if (state.running) { toast('Pausa antes de iniciar sesión.', 'warn'); return; }
-    if (!crypto?.subtle) { toast('Este navegador necesita HTTPS para iniciar sesión.', 'warn'); return; }
-    const verifier = bytesB64url(crypto.getRandomValues(new Uint8Array(32)));
-    const challenge = bytesB64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
-    SS.set('icaro_or_pkce', { verifier, t: Date.now() });
-    saveSettings();
-    const back = location.origin + location.pathname;
-    location.assign(`https://openrouter.ai/auth?callback_url=${encodeURIComponent(back)}&code_challenge=${challenge}&code_challenge_method=S256`);
-  }
-  async function openrouterCallback() {
-    const q = new URLSearchParams(location.search);
-    const code = q.get('code');
-    const pk = SS.get('icaro_or_pkce');
-    if (!code || !pk?.verifier) return;
-    SS.del('icaro_or_pkce');
-    q.delete('code');
-    history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
-    if (Date.now() - (pk.t || 0) > 15 * 60000) { toast('El inicio de sesión con OpenRouter caducó; repítelo.', 'warn'); return; }
-    try {
-      const res = await fetch('https://openrouter.ai/api/v1/auth/keys', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code, code_verifier: pk.verifier, code_challenge_method: 'S256' }) });
-      if (!res.ok) throw await httpErr(res);
-      const { key } = await res.json();
-      if (!key) throw new Error('OpenRouter no devolvió la clave.');
-      const a = state.agents.openrouter || newCloudAgent('openrouter');
-      Object.assign(a, { apiKey: key, status: 'idle', statusText: '', exhausted: false });
-      state.agents.openrouter = a;
-      state.settings.liveMode = true;
-      saveSettings(); applyStrategy(false);
-      log('OpenRouter conectado con tu cuenta (clave creada por OpenRouter).', 'ok');
-      toast('OpenRouter conectado con tu cuenta.', 'ok');
-    } catch (e) {
-      toast('No se pudo completar el inicio de sesión con OpenRouter: ' + describeError(e), 'warn');
-    }
-  }
-
   function openTaskModal(id) {
     state.editingTaskId = id || null;
     const agents = agentList();
@@ -3435,7 +2644,7 @@ echo "== Listo: \${#FILES[@]} archivo(s) copiados. Respaldo de lo reemplazado: $
       download(await zip.generateAsync({ type: 'blob' }), 'proyecto_icaro.zip');
       toast(`Exportado: proyecto_icaro.zip (${entries.length} archivos).`, 'ok');
     } catch {
-      const bundle = entries.map(([n, f]) => `/* === ${n} === */\n${f.content}\n`).join('\n\n');
+      const bundle = entries.map(([n, f]) => `\n${f.content}\n`).join('\n\n');
       download(new Blob([bundle], { type: 'text/plain;charset=utf-8' }), 'proyecto_icaro_respaldo.txt');
       toast('Exportado como respaldo .txt.', 'warn');
     }
@@ -3449,27 +2658,6 @@ echo "== Listo: \${#FILES[@]} archivo(s) copiados. Respaldo de lo reemplazado: $
       ta.remove();
     }
   }
-  const WORKER_SNIPPET = `const ALLOWED = ['https://api.openai.com/', 'https://api.anthropic.com/', 'https://api.deepseek.com/', 'https://api.groq.com/'];
-const CORS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'content-type, authorization, x-api-key, anthropic-version, anthropic-dangerous-direct-browser-access',
-  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-};
-export default {
-  async fetch(req) {
-    if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
-    const target = new URL(req.url).searchParams.get('url');
-    if (!target || !ALLOWED.some((a) => target.startsWith(a))) return new Response('Forbidden', { status: 403, headers: CORS });
-    const headers = new Headers();
-    for (const k of ['content-type', 'authorization', 'x-api-key', 'anthropic-version']) {
-      const v = req.headers.get(k); if (v) headers.set(k, v);
-    }
-    const res = await fetch(target, { method: req.method, headers, body: req.method === 'GET' ? undefined : req.body });
-    const out = new Response(res.body, res);
-    Object.entries(CORS).forEach(([k, v]) => out.headers.set(k, v));
-    return out;
-  },
-};`;
 
   async function detectHardware() {
     const cores = navigator.hardwareConcurrency || 4;
@@ -3496,12 +2684,6 @@ export default {
       if (d.close !== undefined) { closeModal(el.closest('.modal').id); return; }
       if (d.preset) { loadPreset(d.preset); return; }
       if (d.recipe) { pickRecipe(d.recipe); return; }
-      if (d.agent) { openAgentSheet({ id: d.agent }); return; }
-      if (d.provider) { openAgentSheet({ pid: d.provider }); return; }
-      if (d.pickCloud) { closeModal('pickerModal'); openAgentSheet({ pid: d.pickCloud }); return; }
-      if (d.pickLocal) { closeModal('pickerModal'); openAgentSheet({ preset: d.pickLocal }); return; }
-      if (d.pickCuenta) { closeModal('pickerModal'); openAgentSheet({ cuenta: d.pickCuenta }); return; }
-      if (d.respreset) { openAgentSheet({ preset: d.respreset }); return; }
       if (d.rcat) { state.resFilter = d.rcat; $$('[data-rcat]').forEach((b) => b.classList.toggle('on', b.dataset.rcat === d.rcat)); renderResources(); return; }
       if (d.file) { state.selectedFile = d.file; state.followActive = false; filesSig = ''; renderFiles(); return; }
       if (d.tab) {
@@ -3514,7 +2696,6 @@ export default {
       if (d.labacc) { const a = state.settings.lab.accesos; const k = a.indexOf(d.labacc); if (k >= 0) a.splice(k, 1); else a.push(d.labacc); saveSettings(); renderLabForm(); return; }
       if (d.labfile) { openLabFile(d.labfile); return; }
       if (d.copy !== undefined) { copyText(el.nextElementSibling.textContent, 'Copiado.'); return; }
-      if (d.skill) { const s = draft.skills; const i = s.indexOf(d.skill); if (i >= 0) s.splice(i, 1); else s.push(d.skill); el.classList.toggle('on', i < 0); return; }
       if (d.userec) { const t = state.tasks.find((x) => x.id === d.userec); if (t) { t.agent = CATEGORY_META[t.category].recommended; if (t.status === 'blocked' && hasCapacity(state.agents[t.agent])) t.status = 'pending'; saveProjectSoon(); scheduleRender(); } return; }
       if (d.demorec) { connectDemo(d.demorec); return; }
       if (d.up !== undefined) { const i = +d.up; if (i > 0) { [state.tasks[i - 1], state.tasks[i]] = [state.tasks[i], state.tasks[i - 1]]; saveProjectSoon(); scheduleRender(); } return; }
@@ -3524,14 +2705,6 @@ export default {
       switch (d.act) {
         case 'demo-all': connectAllDemo(); return;
         case 'aviso': e.preventDefault(); avisoNext = null; $('#avisoCheck').checked = !!LS.get(K_AVISO); $('#btnAvisoOk').disabled = !LS.get(K_AVISO); openModal('avisoModal'); return;
-        case 'add-local': openPicker('local'); return;
-        case 'add-cuenta': openPicker('cuenta'); return;
-        case 'or-login': openrouterLogin(); return;
-        case 'open-settings': closeModal('agentModal'); openSettings(); return;
-        case 'test': sheetTest(); return;
-        case 'save': sheetSave(false); return;
-        case 'demo': sheetSave(true); return;
-        case 'remove': closeModal('agentModal'); removeAgent(draft.id); return;
       }
     });
     document.addEventListener('change', (e) => {
@@ -3542,12 +2715,6 @@ export default {
         t.agent = el.value;
         if (t.status === 'blocked' && hasCapacity(state.agents[t.agent])) { t.status = 'pending'; t.blockReason = null; }
         saveProjectSoon(); scheduleRender();
-      }
-      if (el.id === 'fPreset') {
-        readSheet();
-        const p = LOCAL_PRESETS[el.value];
-        Object.assign(draft, { preset: el.value, runtime: p.runtime, baseUrl: p.baseUrl, glyph: p.glyph, color: p.color, model: p.defaultModel || '', provider: p.runtime === 'webllm' ? 'WebGPU' : 'Local · ' + p.name, name: p.name });
-        renderAgentSheet();
       }
     });
     document.addEventListener('input', (e) => {
@@ -3566,16 +2733,7 @@ export default {
       state.tasks = state.tasks.map((t) => ({ ...t, progress: 0, status: 'pending', savedToDisk: false, blockReason: null, resumeFrom: null }));
       state.files = {}; state.selectedFile = null; hideBanner(); saveProjectSoon(); scheduleRender();
     });
-    $('#btnAddAI').addEventListener('click', () => openPicker());
-    $('#btnHeroLocal').addEventListener('click', () => openPicker('local'));
-    $('#btnBannerLocal').addEventListener('click', () => openPicker('local'));
     $('#btnSettings').addEventListener('click', openSettings);
-    $('#btnMode').addEventListener('click', () => {
-      if (state.running) { toast('Pausa antes de cambiar de modo.', 'warn'); return; }
-      state.settings.liveMode = !state.settings.liveMode;
-      toast(state.settings.liveMode ? 'Modo Real activado.' : 'Modo Simulado activado.', 'info');
-      saveSettings(); squadSig = ''; tasksSig = ''; scheduleRender();
-    });
     $('#strategySelect').addEventListener('change', (e) => { state.settings.strategy = e.target.value; saveSettings(); });
     $('#btnApplyStrategy').addEventListener('click', () => applyStrategy(true));
     $('#toggleRelay').addEventListener('change', (e) => { state.settings.autoRelay = e.target.checked; saveSettings(); });
@@ -3584,7 +2742,7 @@ export default {
     $('#btnSimExhaust').addEventListener('click', simulateExhaust);
     $('#btnReassign').addEventListener('click', reassignAndResume);
     $('#btnRefill').addEventListener('click', () => {
-      agentList().forEach((a) => { if (!a.unlimited) { a.tokensLeft = a.maxTokens; a.exhausted = false; } if (a.status !== 'working') { a.status = 'idle'; a.statusText = ''; } Rate.reset(a); });
+      agentList().forEach((a) => { if (!a.unlimited) { a.tokensLeft = a.maxTokens; a.exhausted = false; } if (a.status !== 'working') { a.status = 'idle'; a.statusText = ''; } });
       state.tasks.forEach((t) => { if (t.status === 'blocked') { t.status = 'pending'; t.blockReason = null; } });
       hideBanner(); toast('Cuotas restablecidas.', 'ok'); saveSettings(); scheduleRender();
     });
@@ -3614,10 +2772,7 @@ export default {
     $('#btnFolder').addEventListener('click', () => connectFolder());
     $('#btnExport').addEventListener('click', exportProject);
     $('#btnCopy').addEventListener('click', () => { const f = state.files[state.selectedFile]; if (f) copyText(f.content, `Copiado: ${state.selectedFile}`); });
-    $('#btnCopyWorker').addEventListener('click', () => copyText(WORKER_SNIPPET, 'Worker copiado.'));
     $('#btnSaveSettings').addEventListener('click', () => {
-      state.settings.proxy = $('#setProxy').value.trim();
-      state.settings.rememberKeys = $('#setRemember').checked;
       state.settings.autoRelay = $('#setRelay').checked;
       $('#toggleRelay').checked = state.settings.autoRelay;
       saveSettings(); closeModal('settingsModal'); toast('Ajustes guardados.', 'ok');
@@ -3630,13 +2785,12 @@ export default {
         return;
       }
       stopEngine();
-      [K_MAIN, K_PROJ, K_RATE, 'icaro_state_v1'].forEach((k) => LS.del(k)); SS.del(K_KEYS);
+      [K_MAIN, K_PROJ, 'icaro_state_v1'].forEach((k) => LS.del(k));
       SS.del('icaro_bridge_token');
       location.reload();
     });
     $('#threadSlider').addEventListener('input', (e) => { state.settings.threads = +e.target.value; $('#threadVal').textContent = e.target.value; saveSettings(); });
     $('#toggleCpu').addEventListener('change', (e) => { state.settings.cpu = e.target.checked; saveSettings(); });
-    $('#toggleGpu').addEventListener('change', (e) => { state.settings.gpu = e.target.checked; saveSettings(); });
 
     const syncLinux = () => {
       const lx = state.settings.linux;
@@ -3838,7 +2992,6 @@ export default {
     if (r.autocorregir) s.autofix = { ...s.autofix, ...r.autocorregir };
     if (r.linux) Object.assign(s.linux, r.linux);
     if ('proxy' in r) s.proxy = r.proxy;
-    s.liveMode = agentList().some((a) => a.kind === 'local' || a.kind === 'cuenta' || a.apiKey);
     $('#strategySelect').value = s.strategy;
     $('#toggleRelay').checked = s.autoRelay;
     $('#threadSlider').value = Math.min(s.threads, Number($('#threadSlider').max));
@@ -3848,7 +3001,7 @@ export default {
     state.lxPendingDiff = false; state.lxTested = null;
     applyStrategy(false);
     renderLinuxPanel(); renderBase();
-    const missing = agentList().filter((a) => a.kind === 'cloud' && !a.apiKey).map((a) => a.name);
+    const missing = [];
     log(`Receta aplicada: ${r.nombre}.`, 'ok');
     toast(missing.length ? `Receta aplicada. Añade tus claves: ${missing.join(', ')}.` : 'Receta aplicada.', missing.length ? 'warn' : 'ok');
     closeModal('recipeModal');
@@ -3875,8 +3028,6 @@ export default {
   }
 
   function openSettings() {
-    $('#setProxy').value = state.settings.proxy || '';
-    $('#setRemember').checked = !!state.settings.rememberKeys;
     $('#setRelay').checked = !!state.settings.autoRelay;
     openModal('settingsModal');
   }
@@ -3901,12 +3052,10 @@ export default {
 
   function init() {
     hydrateIcons();
-    $('#workerCode').textContent = WORKER_SNIPPET;
     const restored = loadAll();
     $('#strategySelect').value = state.settings.strategy;
     $('#toggleRelay').checked = state.settings.autoRelay;
     $('#toggleCpu').checked = state.settings.cpu;
-    $('#toggleGpu').checked = state.settings.gpu;
     state.bridge.token = SS.get('icaro_bridge_token') || '';
     const hashToken = new URLSearchParams(location.hash.slice(1)).get('icaro-token');
     if (hashToken) {
@@ -3924,14 +3073,12 @@ export default {
     renderLabForm();
     renderBase();
     detectHardware();
-    setInterval(() => { if (agentList().some((a) => { const w = Rate.wait(a); return w > 0 && w < Infinity; })) { squadSig = ''; scheduleRender(); } }, 1000);
     Art.init($('#artCanvas'));
     watchSections();
     if (!restored) loadPreset('web');
     renderAll();
     if (hashToken) withAviso(() => connectBridge(true));
     recipeFromUrl();
-    openrouterCallback();
   }
   document.addEventListener('DOMContentLoaded', init);
   </script>

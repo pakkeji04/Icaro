@@ -6,6 +6,7 @@ terminal (icaro.py, en la misma carpeta) sin servidor web ni navegador.
 """
 import html
 import importlib.util
+import json
 import os
 import shutil
 import subprocess
@@ -18,7 +19,7 @@ from PySide6.QtGui import QColor, QDesktopServices, QFont, QFontDatabase, QIcon,
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
-    QAbstractItemView, QApplication, QComboBox, QDialog, QFileDialog, QFormLayout, QFrame,
+    QAbstractItemView, QApplication, QCheckBox, QComboBox, QDialog, QFileDialog, QFormLayout, QFrame,
     QHBoxLayout, QHeaderView, QLabel, QLayout, QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QPlainTextEdit,
     QProgressBar, QPushButton, QScrollArea, QSpinBox, QSplitter, QStackedWidget, QTableWidget, QTableWidgetItem, QTabWidget,
     QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget,
@@ -48,6 +49,9 @@ ICONS = {
     "undo": '<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',
     "copy": '<rect x="8" y="8" width="12" height="12"/><path d="M4 16V4h12"/>',
     "refresh": '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
+    "key": '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M14 9l2 2"/>',
+    "net": '<rect x="9" y="3" width="6" height="5"/><rect x="3" y="16" width="6" height="5"/><rect x="15" y="16" width="6" height="5"/><path d="M12 8v4M6 16v-4h12v4"/>',
+    "search": '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',
 }
 STEP_ICONS = {"listar": "≡", "leer": "◇", "escribir": "✎", "parche": "±", "ejecutar": "$", "preguntar": "?", "responder": "●", "terminar": "✓"}
 BASE_ACC = ["red", "git", "github", "ssh", "gpu", "pantalla", "sonido", "usb", "camara", "host"]
@@ -147,6 +151,8 @@ def stylesheet(ui, mono, serif):
     QTabBar::tab:selected { color: %(bone)s; border-bottom-color: %(rust)s; }
     QProgressBar { background: %(bg3)s; border: 0; max-height: 5px; min-height: 5px; }
     QProgressBar::chunk { background: %(rust)s; }
+    QCheckBox { font-family: "%(mono)s"; font-size: 11px; color: %(bone2)s; spacing: 7px; }
+    QCheckBox:checked { color: %(bone)s; }
     QCheckBox::indicator, QTreeWidget::indicator, QListWidget::indicator { width: 14px; height: 14px; border: 1px solid %(line3)s; background: %(bg)s; }
     QCheckBox::indicator:checked, QListWidget::indicator:checked { background: %(rust)s; border-color: %(rust)s; }
     QListWidget::indicator:disabled { background: %(bg3)s; border-color: %(line)s; }
@@ -497,20 +503,20 @@ class Main(QMainWindow):
         self.stack = QStackedWidget()
         outer.addWidget(self.stack, 1)
         self.pages = {}
-        for key, builder in (("lab", self.page_lab), ("hist", self.page_hist), ("ias", self.page_ias), ("acc", self.page_acc), ("eq", self.page_eq)):
+        for key, builder in (("orq", self.page_orq), ("lab", self.page_lab), ("hist", self.page_hist), ("ias", self.page_ias), ("rec", self.page_rec), ("acc", self.page_acc), ("eq", self.page_eq)):
             page = builder()
             self.pages[key] = page
             self.stack.addWidget(page)
         self.fill_lab_form()
         self.fill_equipo()
         self.reload_profiles()
+        self.refresh_orq()
 
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.poll)
         self.timer.start(700)
         self.dots = 0
 
-    # ---------- motor ----------
     def api(self, path, body=None, q=None):
         if body is not None:
             return self.M.app_post(self.cfg, path, body, self.runner)
@@ -586,7 +592,6 @@ class Main(QMainWindow):
     def sens(self, a):
         return a in ("red", "github", "ssh", "host") or a.startswith(("rw:", "env:", "perfil:"))
 
-    # ---------- barra lateral ----------
     def build_side(self):
         side = QFrame()
         side.setObjectName("side")
@@ -619,11 +624,11 @@ class Main(QMainWindow):
         nav.setContentsMargins(8, 10, 8, 10)
         nav.setSpacing(2)
         self.nav = {}
-        for key, icon, text in (("lab", "flask", "LABORATORIO"), ("hist", "clock", "HISTORIAL"), ("ias", "cpu", "IAS"), ("acc", "shield", "ACCESOS"), ("eq", "monitor", "EQUIPO")):
+        for key, icon, text in (("orq", "cpu", "ORQUESTADOR"), ("lab", "flask", "LABORATORIO"), ("hist", "clock", "HISTORIAL"), ("ias", "key", "IAS"), ("rec", "folder", "RECETAS"), ("acc", "shield", "ACCESOS"), ("eq", "monitor", "EQUIPO")):
             btn = QPushButton("  " + text)
             btn.setProperty("nav", "1")
             btn.setCheckable(True)
-            btn.setIcon(svg_icon(icon, C["rust"] if key == "lab" else C["bone2"], 15))
+            btn.setIcon(svg_icon(icon, C["rust"] if key == "orq" else C["bone2"], 15))
             btn.setIconSize(QSize(15, 15))
             btn.setCursor(Qt.PointingHandCursor)
             btn.clicked.connect(lambda _=False, k=key: self.show_page(k))
@@ -645,7 +650,7 @@ class Main(QMainWindow):
         for w in (self.foot_lab, self.foot_motor, self.foot_puente, aviso):
             foot.addWidget(w)
         box.addLayout(foot)
-        self.nav["lab"][0].setChecked(True)
+        self.nav["orq"][0].setChecked(True)
         return side
 
     def show_page(self, key):
@@ -659,6 +664,10 @@ class Main(QMainWindow):
             self.load_ias()
         elif key == "acc":
             self.load_acc()
+        elif key == "orq":
+            self.refresh_orq()
+        elif key == "rec":
+            self.load_recetas()
 
     def page_frame(self, eyebrow, title, extra=None, scrolled=True):
         inner = QWidget()
@@ -677,7 +686,7 @@ class Main(QMainWindow):
         titles = QVBoxLayout()
         titles.setSpacing(4)
         titles.addWidget(label(eyebrow.upper(), eyebrow="1"))
-        h1 = label(title, h1="1")
+        h1 = label(title.replace("<em>", "<i style='color:%s'>" % C["rust"]).replace("</em>", "</i>"), h1="1")
         h1.setTextFormat(Qt.RichText)
         titles.addWidget(h1)
         head.addLayout(titles, 1)
@@ -704,9 +713,336 @@ class Main(QMainWindow):
         row.addLayout(col, 1)
         return frame
 
-    # ---------- laboratorio ----------
+
+    def page_orq(self):
+        scroll, box = self.page_frame("Orquestador", "Plan y ejecución <em>multi-IA</em>")
+        grid = QHBoxLayout()
+        grid.setSpacing(18)
+
+        left = QVBoxLayout()
+        left.setSpacing(12)
+        c1, b1 = card()
+        p_row = FlowLayout(spacing=6)
+        for key, preset in self.M.ORQ_PRESETS.items():
+            p_row.addWidget(button(preset["nombre"], sm=True, cb=lambda _=False, k=key: self.orq_preset(k)))
+        b1.addLayout(p_row)
+        self.orq_goal = QPlainTextEdit()
+        self.orq_goal.setFixedHeight(84)
+        self.orq_goal.setPlaceholderText("Describe el proyecto o cambio a generar…")
+        b1.addWidget(field("Objetivo", self.orq_goal))
+
+        r1 = QHBoxLayout()
+        self.orq_strat = QComboBox()
+        for k, v in (("specialty", "Especialidad"), ("local", "Local primero"), ("cost", "Menor costo"), ("balanced", "Equilibrado"), ("manual", "Manual")):
+            self.orq_strat.addItem(v, k)
+        self.orq_threads = QSpinBox()
+        self.orq_threads.setRange(1, 4)
+        self.orq_threads.setValue(2)
+        r1.addWidget(field("Estrategia", self.orq_strat), 2)
+        r1.addWidget(field("Carriles", self.orq_threads), 1)
+        b1.addLayout(r1)
+
+        r2 = QHBoxLayout()
+        self.orq_relay = QCheckBox("Relevo automático")
+        self.orq_relay.setChecked(True)
+        self.orq_patch = QCheckBox("Modo parches")
+        self.orq_autofix = QCheckBox("Auto-corregir")
+        self.orq_fixmax = QSpinBox()
+        self.orq_fixmax.setRange(1, 10)
+        self.orq_fixmax.setValue(3)
+        self.orq_fixmax.setPrefix("máx ")
+        for w in (self.orq_relay, self.orq_patch, self.orq_autofix, self.orq_fixmax):
+            r2.addWidget(w)
+        b1.addLayout(r2)
+
+        drow = QHBoxLayout()
+        self.orq_base = QLineEdit()
+        self.orq_base.setProperty("mono", "1")
+        self.orq_base.setPlaceholderText("Carpeta base (opcional para parches/aplicar)")
+        drow.addWidget(self.orq_base, 1)
+        drow.addWidget(button("Elegir", sm=True, cb=lambda: self.orq_base.setText(QFileDialog.getExistingDirectory(self, "Carpeta base", self.orq_base.text() or os.path.expanduser("~")) or self.orq_base.text())))
+        b1.addWidget(field("Proyecto base", drow))
+
+        act = QHBoxLayout()
+        act.addWidget(button("Descomponer", sm=True, cb=self.orq_decompose))
+        act.addWidget(button("Iniciar", "rust", "play", sm=True, cb=self.orq_start))
+        act.addWidget(button("Detener", "red", sm=True, cb=self.orq_stop))
+        b1.addLayout(act)
+
+        act2 = QHBoxLayout()
+        act2.addWidget(button("Probar sandbox", sm=True, cb=self.orq_test))
+        act2.addWidget(button("Aplicar", "solid", sm=True, cb=self.orq_apply))
+        act2.addWidget(button("Exportar ZIP", sm=True, cb=self.orq_export))
+        b1.addLayout(act2)
+        left.addWidget(c1)
+
+        c_log, b_log = card()
+        b_log.addWidget(label("REGISTRO", h2="1"))
+        self.orq_log = QPlainTextEdit()
+        self.orq_log.setReadOnly(True)
+        self.orq_log.setFixedHeight(170)
+        self.orq_log.setProperty("mono", "1")
+        b_log.addWidget(self.orq_log)
+        left.addWidget(c_log)
+        left.addStretch()
+        grid.addLayout(left, 5)
+
+        right = QVBoxLayout()
+        right.setSpacing(12)
+        c2, b2 = card()
+        head = QHBoxLayout()
+        head.addWidget(label("SUBTAREAS", h2="1"), 1)
+        self.orq_pct = label("0%", state="1")
+        head.addWidget(self.orq_pct)
+        b2.addLayout(head)
+        self.orq_prog = QProgressBar()
+        self.orq_prog.setRange(0, 100)
+        self.orq_prog.setTextVisible(False)
+        self.orq_prog.setFixedHeight(5)
+        b2.addWidget(self.orq_prog)
+        self.orq_tbl = QTableWidget(0, 5)
+        self.orq_tbl.setHorizontalHeaderLabels(["Archivo", "Cat.", "Peso", "Agente", "Estado"])
+        self.orq_tbl.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
+        for col in range(1, 5):
+            self.orq_tbl.horizontalHeader().setSectionResizeMode(col, QHeaderView.ResizeToContents)
+        self.orq_tbl.setShowGrid(False)
+        self.orq_tbl.verticalHeader().setVisible(False)
+        self.orq_tbl.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.orq_tbl.setMinimumHeight(210)
+        b2.addWidget(self.orq_tbl)
+        right.addWidget(c2)
+
+        c3, b3 = card()
+        b3.addWidget(label("ARCHIVOS GENERADOS", h2="1"))
+        sp = QHBoxLayout()
+        self.orq_files = QListWidget()
+        self.orq_files.setMaximumWidth(210)
+        self.orq_files.currentTextChanged.connect(self.orq_show_file)
+        self.orq_view = QPlainTextEdit()
+        self.orq_view.setReadOnly(True)
+        self.orq_view.setProperty("mono", "1")
+        self.orq_view.setMinimumHeight(210)
+        sp.addWidget(self.orq_files)
+        sp.addWidget(self.orq_view, 1)
+        b3.addLayout(sp)
+        right.addWidget(c3)
+        grid.addLayout(right, 7)
+
+        box.addLayout(grid)
+        return scroll
+
+    def orq_sync_cfg(self):
+        return self.call("/api/orq/config", {
+            "goal": self.orq_goal.toPlainText().strip(),
+            "strategy": self.orq_strat.currentData(),
+            "threads": self.orq_threads.value(),
+            "autoRelay": self.orq_relay.isChecked(),
+            "patchMode": self.orq_patch.isChecked(),
+            "baseDir": self.orq_base.text().strip(),
+            "autofix": {"on": self.orq_autofix.isChecked(), "max": self.orq_fixmax.value(), "agent": ""},
+        }, quiet=True)
+
+    def orq_preset(self, key):
+        if self.require_aviso():
+            res = self.call("/api/orq/preset", {"preset": key})
+            if res:
+                self.orq_goal.setPlainText(res["goal"])
+                self.render_orq(res)
+
+    def orq_decompose(self):
+        if not self.require_aviso():
+            return
+        self.orq_sync_cfg()
+        self.background("/api/orq/descomponer", {"goal": self.orq_goal.toPlainText().strip()}, done=self.render_orq)
+
+    def orq_start(self):
+        if not self.require_aviso():
+            return
+        self.orq_sync_cfg()
+        res = self.call("/api/orq/iniciar", {})
+        if res:
+            self.render_orq(res)
+
+    def orq_stop(self):
+        res = self.call("/api/orq/detener", {})
+        if res:
+            self.render_orq(res)
+
+    def orq_test(self):
+        if not self.require_aviso():
+            return
+        self.orq_sync_cfg()
+        def done(res):
+            r = res.get("resultado") or {}
+            self.render_orq(res.get("estado") or {})
+            self.info("Pruebas superadas." if r.get("returncode") == 0 else f"Pruebas fallaron (código {r.get('returncode')}).")
+        self.background("/api/orq/probar", {}, done=done)
+
+    def orq_apply(self):
+        if not self.require_aviso():
+            return
+        if not self.confirm("Aplicar cambios", "Se copiarán los archivos al proyecto con respaldo en .icaro-backup/.", "Aplicar"):
+            return
+        self.orq_sync_cfg()
+        res = self.call("/api/orq/aplicar", {})
+        if res:
+            self.info(f"Aplicados {len(res.get('aplicados', []))} archivos.")
+
+    def orq_export(self):
+        if not self.require_aviso():
+            return
+        folder = QFileDialog.getExistingDirectory(self, "Carpeta de destino", os.path.expanduser("~/Descargas"))
+        res = self.call("/api/orq/exportar", {"destino": folder or ""})
+        if res:
+            self.info("ZIP guardado en " + res["ruta"])
+
+    def refresh_orq(self):
+        res = self.call("/api/orq/estado", quiet=True)
+        if res:
+            if not self.orq_goal.toPlainText().strip() and res.get("goal"):
+                self.orq_goal.setPlainText(res["goal"])
+            self.render_orq(res)
+
+    def orq_fill_form(self, st):
+        self.orq_strat.setCurrentIndex(max(0, self.orq_strat.findData(st.get("strategy") or "specialty")))
+        self.orq_threads.setValue(int(st.get("threads") or 2))
+        self.orq_relay.setChecked(bool(st.get("autoRelay")))
+        self.orq_patch.setChecked(bool(st.get("patchMode")))
+        af = st.get("autofix") or {}
+        self.orq_autofix.setChecked(bool(af.get("on")))
+        self.orq_fixmax.setValue(int(af.get("max") or 3))
+        if st.get("baseDir") and not self.orq_base.text().strip():
+            self.orq_base.setText(st["baseDir"])
+
+    def render_orq(self, st):
+        if not getattr(self, "_orq_synced", False) and st:
+            self.orq_fill_form(st)
+            self._orq_synced = True
+        self._orq_files_map = st.get("files") or {}
+        pct = int(st.get("progress") or 0)
+        self.orq_prog.setValue(pct)
+        self.orq_pct.setText("%d%%" % pct)
+        self.orq_pct.setProperty("st", "trabajando" if st.get("running") else "terminado" if pct >= 100 else "")
+        repolish(self.orq_pct)
+        tasks = st.get("tasks") or []
+        self.orq_tbl.setRowCount(len(tasks))
+        cats = {"architecture": "arquitectura", "logic": "lógica", "ui": "UI / UX", "docs": "docs"}
+        names = {"pending": "pendiente", "running": "en curso", "done": "hecho", "error": "error"}
+        colors = {"done": C["sage"], "error": C["pink"], "running": C["amber"]}
+        for i, t in enumerate(tasks):
+            sigs = len(t.get("contract") or [])
+            status = t.get("status", "pending")
+            st_lbl = names.get(status, status) + (f" · {sigs} firmas" if sigs else "")
+            for c, val in enumerate((t.get("file", ""), cats.get(t.get("category"), t.get("category", "")), f"{t.get('weight', 0)}%", t.get("agent") or "—", st_lbl)):
+                item = QTableWidgetItem(str(val))
+                if c == 4:
+                    item.setForeground(QColor(colors.get(status, C["bone2"])))
+                self.orq_tbl.setItem(i, c, item)
+        cur = self.orq_files.currentItem().text() if self.orq_files.currentItem() else ""
+        names = sorted(self._orq_files_map.keys())
+        if [self.orq_files.item(i).text() for i in range(self.orq_files.count())] != names:
+            self.orq_files.clear()
+            self.orq_files.addItems(names)
+            if cur in names:
+                self.orq_files.setCurrentRow(names.index(cur))
+            elif names:
+                self.orq_files.setCurrentRow(0)
+        self.orq_log.setPlainText("\n".join(f"[{l['t']}] {l['texto']}" for l in st.get("logs") or []))
+
+    def orq_show_file(self, name):
+        self.orq_view.setPlainText(getattr(self, "_orq_files_map", {}).get(name, ""))
+
+    def page_rec(self):
+        scroll, box = self.page_frame("Recetas", "Configuraciones <em>.icaro.json</em>")
+        grid = QHBoxLayout()
+        grid.setSpacing(18)
+        c1, b1 = card()
+        self.rec_list = QListWidget()
+        self.rec_list.currentTextChanged.connect(self.rec_select)
+        b1.addWidget(self.rec_list, 1)
+        rbtns = QHBoxLayout()
+        rbtns.addWidget(button("Importar", sm=True, cb=self.rec_import))
+        rbtns.addWidget(button("Exportar actual", sm=True, cb=self.rec_export))
+        b1.addLayout(rbtns)
+        grid.addWidget(c1, 4)
+
+        c2, b2 = card()
+        self.rec_view = QPlainTextEdit()
+        self.rec_view.setReadOnly(True)
+        self.rec_view.setProperty("mono", "1")
+        b2.addWidget(self.rec_view, 1)
+        b2.addWidget(button("Aplicar receta", "rust", sm=True, cb=self.rec_apply))
+        grid.addWidget(c2, 6)
+        box.addLayout(grid)
+        self._recetas = {}
+        return scroll
+
+    def load_recetas(self):
+        res = self.call("/api/recetas", quiet=True)
+        if not res:
+            return
+        self._recetas = res.get("recetas") or {}
+        self.rec_list.clear()
+        for k, r in self._recetas.items():
+            item = QListWidgetItem(r.get("nombre", k))
+            item.setData(Qt.UserRole, k)
+            self.rec_list.addItem(item)
+        if self.rec_list.count():
+            self.rec_list.setCurrentRow(0)
+
+    def _rec_key(self):
+        it = self.rec_list.currentItem()
+        return it.data(Qt.UserRole) if it else ""
+
+    def rec_select(self, _text):
+        r = self._recetas.get(self._rec_key())
+        self.rec_view.setPlainText(json.dumps(r, ensure_ascii=False, indent=2) if r else "")
+
+    def rec_apply(self):
+        if not self.require_aviso():
+            return
+        k = self._rec_key()
+        if not k:
+            return
+        res = self.call("/api/receta/aplicar", {"clave": k})
+        if res:
+            self.info("Receta aplicada: " + res["receta"]["nombre"])
+            self.orq_fill_form(res.get("estado") or {})
+            self.estado = self.api("/api/estado")
+            self.fill_sandbox_form()
+
+    def rec_import(self):
+        if not self.require_aviso():
+            return
+        path, _ = QFileDialog.getOpenFileName(self, "Importar receta", os.path.expanduser("~"), "Recetas (*.json)")
+        if not path:
+            return
+        try:
+            raw = json.loads(open(path, encoding="utf-8").read())
+        except Exception as exc:
+            self.error(str(exc))
+            return
+        res = self.call("/api/receta/aplicar", {"receta": raw})
+        if res:
+            self.info("Receta importada y aplicada.")
+            self.orq_fill_form(res.get("estado") or {})
+            self.estado = self.api("/api/estado")
+            self.fill_sandbox_form()
+
+    def rec_export(self):
+        if not self.require_aviso():
+            return
+        data = self.call("/api/receta/exportar", {"nombre": "Receta Ícaro"})
+        if not data:
+            return
+        path, _ = QFileDialog.getSaveFileName(self, "Guardar receta", os.path.expanduser("~/mi-receta.icaro.json"), "JSON (*.json)")
+        if path:
+            open(path, "w", encoding="utf-8").write(json.dumps(data, ensure_ascii=False, indent=2))
+            self.info("Receta guardada.")
+
+
     def page_lab(self):
-        scroll, box = self.page_frame("Laboratorio de IA", "Asigna una tarea y <i style='color:%s'>mira cómo toma forma</i>" % C["rust"], scrolled=False)
+        scroll, box = self.page_frame("Laboratorio de IA", "Ejecución <em>paso a paso</em>", scrolled=False)
         split = QSplitter(Qt.Horizontal)
         split.setChildrenCollapsible(False)
         box.addWidget(split, 1)
@@ -722,7 +1058,7 @@ class Main(QMainWindow):
         lbox = QVBoxLayout(left_inner)
         lbox.setContentsMargins(0, 0, 10, 0)
         lbox.setSpacing(14)
-        lbox.addWidget(self.aviso_box("Tu responsabilidad", "Revisar cada cambio y decidir qué aplicaciones, cuentas, carpetas o hardware das a las IAs es responsabilidad exclusivamente tuya."))
+        lbox.addWidget(self.aviso_box("Tu responsabilidad", "Revisa cada cambio y limita los accesos concedidos."))
         form, fbox = card()
         self.lab_tarea = QPlainTextEdit()
         self.lab_tarea.setPlaceholderText("Ej.: crea una CLI en Python que ordene mis fotos por fecha, con pruebas")
@@ -901,14 +1237,22 @@ class Main(QMainWindow):
         self.live_actions(None)
         return scroll
 
+    def refresh_providers(self, providers=None, keep=None):
+        if providers:
+            self.estado["proveedores"] = providers
+        keep = keep if keep is not None else self.lab_prov.currentData()
+        self.lab_prov.blockSignals(True)
+        self.lab_prov.clear()
+        for key, value in self.estado["proveedores"].items():
+            self.lab_prov.addItem(value["nombre"], key)
+        self.lab_prov.setCurrentIndex(max(0, self.lab_prov.findData(keep)))
+        self.lab_prov.blockSignals(False)
+
     def fill_lab_form(self):
         e, lab = self.estado, self.cfg["lab"]
-        prov, _, rest = (lab.get("modelo") or "ollama:").partition(":")
-        self.lab_prov.clear()
-        for key, value in e["proveedores"].items():
-            self.lab_prov.addItem(value["nombre"], key)
+        prov, rest = self.M.split_spec(lab.get("modelo") or "ollama:")
         known = prov in e["proveedores"]
-        self.lab_prov.setCurrentIndex(self.lab_prov.findData(prov if known else "url"))
+        self.refresh_providers(keep=prov if known else "url")
         self.lab_modelo.setText(rest if known else lab.get("modelo", ""))
         self.lab_url.setText(lab.get("url") or "")
         self.lab_url_wrap.setVisible(self.lab_prov.currentData() == "url")
@@ -924,8 +1268,9 @@ class Main(QMainWindow):
 
     def provider_changed(self):
         key = self.lab_prov.currentData()
-        self.lab_modelo.setText(self.estado["proveedores"][key]["modelo"])
-        self.lab_modelo.setPlaceholderText("predeterminado de tu cuenta" if self.estado["proveedores"][key].get("cuenta") else "")
+        info = self.estado["proveedores"].get(key) or {}
+        self.lab_modelo.setText(info.get("modelo", ""))
+        self.lab_modelo.setPlaceholderText("predeterminado de tu cuenta" if info.get("cuenta") else "el primero que tenga ese equipo" if info.get("red") else "")
         self.lab_url_wrap.setVisible(key == "url")
 
     def render_perfil_combo(self):
@@ -986,6 +1331,16 @@ class Main(QMainWindow):
         """True si el proveedor no es local o si responde; si no, ofrece la solución."""
         if provider in self.M.CUENTAS:
             return self.check_account(provider)
+        if provider.startswith("red:"):
+            try:
+                model = self.M.lab_model(provider + ":" + model_name)
+            except RuntimeError as exc:
+                self.error(str(exc))
+                return False
+            if self.M.red_probe(model["url"], self.M.model_key(model), 2)["ok"]:
+                return True
+            self.error(self.M.red_down_message(model))
+            return False
         if provider not in ("ollama", "lmstudio", "llamacpp"):
             return True
         model = self.M.lab_model(provider + ":" + model_name, url)
@@ -1088,6 +1443,8 @@ class Main(QMainWindow):
 
     def poll(self):
         self.beat[0] = time.time()
+        if self.runner.orq.running or self.stack.currentWidget() is self.pages.get("orq"):
+            self.refresh_orq()
         busy = self.runner.busy()
         self.foot_lab.setText(("● laboratorio activo" if busy else ""))
         self.foot_lab.setStyleSheet("color:%s;font-family:'%s';font-size:11px" % (C["rust"], MONO))
@@ -1285,9 +1642,8 @@ class Main(QMainWindow):
                 self.background("/api/lab/aplicar", {"id": st["id"]}, done=lambda r: self.info("Copiados. Respaldo: %s" % (r.get("respaldo") or "—")))
         self.background("/api/lab/diferencias", q={"id": st["id"]}, done=got)
 
-    # ---------- historial ----------
     def page_hist(self):
-        scroll, box = self.page_frame("Historial", "Laboratorios y <i style='color:%s'>sesiones</i>" % C["rust"], button("Actualizar", icon="refresh", sm=True, cb=self.load_hist))
+        scroll, box = self.page_frame("Historial", "Laboratorios y <em>sesiones</em>", button("Actualizar", icon="refresh", sm=True, cb=self.load_hist))
         self.hist = QTableWidget(0, 5)
         self.hist.setHorizontalHeaderLabels(["INICIO", "TIPO", "TAREA", "ESTADO", "PASOS"])
         self.hist.verticalHeader().hide()
@@ -1325,9 +1681,8 @@ class Main(QMainWindow):
         self.show_page("lab")
         self.poll()
 
-    # ---------- IAs ----------
     def page_ias(self):
-        scroll, box = self.page_frame("IAs", "Proveedores, claves y <i style='color:%s'>uso de hoy</i>" % C["rust"], button("Actualizar", icon="refresh", sm=True, cb=self.load_ias))
+        scroll, box = self.page_frame("IAs", "Claves, cuentas y <em>red local</em>", button("Actualizar", icon="refresh", sm=True, cb=self.load_ias))
         self.ias_note = label("", warn="1", wrap=True)
         self.ias = QTableWidget(0, 7)
         self.ias.setHorizontalHeaderLabels(["PROVEEDOR", "MODELO", "CLAVE", "HOY", "ESTADO", "CLAVE NUEVA", ""])
@@ -1362,13 +1717,236 @@ class Main(QMainWindow):
         box.addWidget(self.ias_note)
         self.ias.setMinimumHeight(420)
         box.addWidget(self.ias, 1)
+        box.addWidget(self.build_red())
         return scroll
+
+    def build_red(self):
+        frame, rbox = card()
+        head = QHBoxLayout()
+        titles = QVBoxLayout()
+        titles.setSpacing(4)
+        titles.addWidget(label("RED LOCAL · OTRO EQUIPO", h2="1"))
+        titles.addWidget(label("Usa Ollama, LM Studio, llama.cpp o vLLM que corren en otro ordenador de tu casa u oficina (o por Tailscale).", wrap=True, dim="1"))
+        head.addLayout(titles, 1)
+        self.red_scan_btn = button("Buscar en mi red", icon="search", sm=True, cb=self.red_scan)
+        head.addWidget(self.red_scan_btn, 0, Qt.AlignTop)
+        rbox.addLayout(head)
+        self.red_found = QVBoxLayout()
+        self.red_found.setSpacing(0)
+        rbox.addLayout(self.red_found)
+        self.red_tbl = QTableWidget(0, 6)
+        self.red_tbl.setHorizontalHeaderLabels(["EQUIPO", "MODELO", "CLAVE", "HOY", "ESTADO", ""])
+        self.red_tbl.verticalHeader().hide()
+        self.red_tbl.verticalHeader().setDefaultSectionSize(52)
+        self.red_tbl.setShowGrid(False)
+        self.red_tbl.setSelectionMode(QAbstractItemView.NoSelection)
+        self.red_tbl.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.red_tbl.setMinimumHeight(170)
+        hdr = self.red_tbl.horizontalHeader()
+        for col, mode in enumerate((QHeaderView.Stretch, QHeaderView.Fixed, QHeaderView.ResizeToContents, QHeaderView.ResizeToContents,
+                                    QHeaderView.ResizeToContents, QHeaderView.ResizeToContents)):
+            hdr.setSectionResizeMode(col, mode)
+        self.red_tbl.setColumnWidth(1, 220)
+        rbox.addWidget(self.red_tbl)
+        form = QHBoxLayout()
+        form.setSpacing(10)
+        self.red_name = QLineEdit()
+        self.red_name.setProperty("mono", "1")
+        self.red_name.setPlaceholderText("pc-salon")
+        self.red_url = QLineEdit()
+        self.red_url.setProperty("mono", "1")
+        self.red_url.setPlaceholderText("192.168.1.50:11434")
+        self.red_tipo = QComboBox()
+        for k, (name, port) in self.M.RED_TIPOS.items():
+            self.red_tipo.addItem(name + (" · %d" % port if port else ""), k)
+        self.red_tipo.currentIndexChanged.connect(self.red_tipo_changed)
+        form.addWidget(field("Nombre", self.red_name), 2)
+        form.addWidget(field("Dirección", self.red_url), 3)
+        form.addWidget(field("Tipo", self.red_tipo), 2)
+        rbox.addLayout(form)
+        form2 = QHBoxLayout()
+        form2.setSpacing(10)
+        self.red_model = QComboBox()
+        self.red_model.setEditable(True)
+        self.red_model.lineEdit().setPlaceholderText("opcional: se usa el primero disponible")
+        self.red_key = QLineEdit()
+        self.red_key.setEchoMode(QLineEdit.Password)
+        self.red_key.setPlaceholderText("opcional")
+        krow = QHBoxLayout()
+        krow.setSpacing(6)
+        krow.addWidget(self.red_key, 1)
+        krow.addWidget(button("Guardar", "solid", "plus", sm=True, cb=self.red_save))
+        form2.addWidget(field("Modelo (opcional)", self.red_model), 1)
+        form2.addWidget(field("Clave (si el servidor la pide)", krow), 1)
+        rbox.addLayout(form2)
+        self.red_share_btn = button("▸  Compartir los modelos de este equipo", sm=True, cb=self.red_toggle_share)
+        self.red_share_btn.setStyleSheet("QPushButton{border:0;text-align:left;padding:0;color:%s}" % C["bone2"])
+        rbox.addWidget(self.red_share_btn, 0, Qt.AlignLeft)
+        self.red_share = QWidget()
+        self.red_share_box = QVBoxLayout(self.red_share)
+        self.red_share_box.setContentsMargins(0, 4, 0, 0)
+        self.red_share_box.setSpacing(8)
+        self.red_share.setVisible(False)
+        rbox.addWidget(self.red_share)
+        return frame
+
+    def red_tipo_changed(self):
+        port = self.M.RED_TIPOS.get(self.red_tipo.currentData(), ("", 0))[1]
+        text = self.red_url.text().strip()
+        if port and text and ":" not in text.split("://")[-1]:
+            self.red_url.setText("%s:%d" % (text, port))
+
+    def red_toggle_share(self):
+        show = not self.red_share.isVisible()
+        self.red_share.setVisible(show)
+        self.red_share_btn.setText(("▾" if show else "▸") + "  Compartir los modelos de este equipo")
+
+    def load_red(self):
+        self.background("/api/red", done=self.render_red)
+
+    def render_red(self, res):
+        self.refresh_providers(res.get("proveedores"))
+        self.red_tbl.setRowCount(0)
+        for r in res["servidores"]:
+            row = self.red_tbl.rowCount()
+            self.red_tbl.insertRow(row)
+            name = QTableWidgetItem("%s\n%s · %s" % (r["nombre"], r["tipo_nombre"], r["url"].split("//")[-1]))
+            name.setToolTip(r["url"])
+            self.red_tbl.setItem(row, 0, name)
+            model = QComboBox()
+            model.setEditable(True)
+            model.addItems(r["modelos"] or ([r["modelo"]] if r["modelo"] else []))
+            model.setCurrentText(r["modelo"])
+            self.red_tbl.setCellWidget(row, 1, model)
+            key = QTableWidgetItem("guardada" if r["clave"] else "sin clave")
+            key.setForeground(QColor(C["sage"] if r["clave"] else C["mute"]))
+            self.red_tbl.setItem(row, 2, key)
+            self.red_tbl.setItem(row, 3, QTableWidgetItem("%d · %s tok" % (r["hoy"]["n"], r["hoy"]["tok"])))
+            ok = r["estado"] == "activo"
+            state = QTableWidgetItem(("activo · %s s" % r["latencia"]) if ok else ("pide clave" if "clave" in r["error"] else "no responde"))
+            state.setForeground(QColor(C["sage"] if ok else C["pink"]))
+            state.setToolTip(r["error"])
+            self.red_tbl.setItem(row, 4, state)
+            cell = QWidget()
+            cl = QHBoxLayout(cell)
+            cl.setContentsMargins(4, 6, 4, 6)
+            cl.setSpacing(6)
+            test = button("Probar", sm=True)
+            test.clicked.connect(lambda _=False, n=r["nombre"], m=model, b=test: self.test_model("red:" + n, m.lineEdit(), b))
+            cl.addWidget(test)
+            cl.addWidget(button("Usar", "solid", sm=True, cb=lambda _=False, n=r["nombre"], m=model: self.use_provider("red:" + n, m.currentText().strip())))
+            cl.addWidget(button("Editar", sm=True, cb=lambda _=False, x=r, m=model: self.red_edit(x, m.currentText().strip())))
+            cl.addWidget(button("Quitar", "red", sm=True, cb=lambda _=False, n=r["nombre"]: self.red_remove(n)))
+            self.red_tbl.setCellWidget(row, 5, cell)
+        if not res["servidores"]:
+            self.red_tbl.insertRow(0)
+            empty = QTableWidgetItem("Sin equipos. Pulsa «Buscar en mi red» o añade uno abajo.")
+            empty.setForeground(QColor(C["mute"]))
+            self.red_tbl.setItem(0, 0, empty)
+        clear_layout(self.red_share_box)
+        sh = res["compartir"]
+        self.red_share_box.addWidget(label("Este equipo: %s · red %s. Ejecuta el comando en ESTE equipo y añádelo en el otro con su dirección." % (sh["ip"], sh["red"]), wrap=True, dim="1"))
+        for step in sh["pasos"]:
+            top = QHBoxLayout()
+            top.addWidget(label(step["nombre"]), 1)
+            top.addWidget(label(step["url"], dim="1"))
+            self.red_share_box.addLayout(top)
+            if step["comando"]:
+                crow = QHBoxLayout()
+                cmd = QLineEdit(step["comando"])
+                cmd.setReadOnly(True)
+                cmd.setProperty("mono", "1")
+                cmd.setCursorPosition(0)
+                crow.addWidget(cmd, 1)
+                crow.addWidget(button("Copiar", icon="copy", sm=True, cb=lambda _=False, c=step["comando"]: (QApplication.clipboard().setText(c), self.info("Comando copiado."))))
+                self.red_share_box.addLayout(crow)
+            self.red_share_box.addWidget(label(step["nota"], warn="1", wrap=True))
+
+    def red_edit(self, r, model):
+        self.red_name.setText(r["nombre"])
+        self.red_url.setText(r["url"])
+        self.red_tipo.setCurrentIndex(max(0, self.red_tipo.findData(r["tipo"])))
+        self.red_model.clear()
+        self.red_model.addItems(r["modelos"])
+        self.red_model.setCurrentText(model or r["modelo"])
+        self.red_key.clear()
+        self.red_name.setFocus()
+
+    def red_save(self):
+        if not self.require_aviso():
+            return
+        body = {"nombre": self.red_name.text().strip(), "url": self.red_url.text().strip(), "tipo": self.red_tipo.currentData(),
+                "modelo": self.red_model.currentText().strip()}
+        if self.red_key.text():
+            body["clave"] = self.red_key.text()
+
+        def done(res):
+            self.red_key.clear()
+            p = res["prueba"]
+            if p["ok"]:
+                self.info("✓ %s responde · %d modelos." % (res["servidor"]["nombre"], len(p["modelos"])))
+            else:
+                self.error("Guardado, pero aún no responde: %s" % p["error"])
+            self.load_red()
+        self.background("/api/red/guardar", body, done=done)
+
+    def red_remove(self, name):
+        if self.confirm("Quitar «%s»" % name, "Se borra también su clave guardada. El otro equipo no cambia.", "Quitar") and \
+                self.call("/api/red/guardar", {"nombre": name, "borrar": True}):
+            self.info("Equipo quitado.")
+            self.load_red()
+
+    def red_scan(self):
+        self.red_scan_btn.setEnabled(False)
+        self.red_scan_btn.setText("Buscando…")
+        clear_layout(self.red_found)
+        self.red_found.addWidget(label("Revisando tu red local (unos segundos)…", dim="1"))
+
+        def finish(res, err):
+            self.red_scan_btn.setEnabled(True)
+            self.red_scan_btn.setText("Buscar en mi red")
+            clear_layout(self.red_found)
+            if err:
+                return self.error(str(err))
+            if not res["encontrados"]:
+                self.red_found.addWidget(label("No encontré servidores en %s. En el otro equipo el servidor debe escuchar en 0.0.0.0 (mira «Compartir los modelos de este equipo»)."
+                                               % (", ".join(res["redes"]) or "tu red"), warn="1", wrap=True))
+                return
+            for f in res["encontrados"]:
+                rowf = QFrame()
+                rowf.setProperty("card", "1")
+                rl = QHBoxLayout(rowf)
+                rl.setContentsMargins(12, 8, 12, 8)
+                info = label("<b>%s</b> &nbsp; %s%s<br><span style='color:%s'>%s</span>" % (
+                    html.escape(f["url"]), html.escape(f["tipo_nombre"]), " · este equipo" if f["este_equipo"] else "", C["dim"],
+                    html.escape(", ".join(f["modelos"][:6]) or f["error"] or "sin modelos")))
+                info.setTextFormat(Qt.RichText)
+                rl.addWidget(info, 1)
+                if f["guardado"]:
+                    rl.addWidget(label("guardado: " + f["guardado"], dim="1"))
+                else:
+                    rl.addWidget(button("Añadir", sm=True, cb=lambda _=False, x=f: self.red_from_scan(x)))
+                self.red_found.addWidget(rowf)
+        self.bg.run(lambda: self.api("/api/red/escanear", {}), finish)
+
+    def red_from_scan(self, f):
+        self.red_name.setText(f["sugerido"])
+        self.red_url.setText("%s:%d" % (f["host"], f["puerto"]))
+        self.red_tipo.setCurrentIndex(max(0, self.red_tipo.findData(f["tipo"])))
+        self.red_model.clear()
+        self.red_model.addItems(f["modelos"])
+        if "clave" in f["error"]:
+            self.red_key.setFocus()
+            self.info("Este servidor pide clave: escríbela y pulsa Guardar.")
+        else:
+            self.red_save()
 
     def load_ias(self):
         self.ias_note.setText("Las claves se guardan en el llavero del sistema (Secret Service). Nunca se muestran a las IAs." if self.estado.get("llavero")
                               else "Sin llavero del sistema (secret-tool): las claves se guardan en ~/.config/icaro/claves.json con permisos 600.")
         self.background("/api/ias", done=self.render_ias)
         self.background("/api/ias-cuenta", done=self.render_acc_ai)
+        self.load_red()
 
     def render_ias(self, res):
         self.ias.setRowCount(0)
@@ -1471,8 +2049,10 @@ class Main(QMainWindow):
                 self.info("%s respondió en %s s: sesión correcta." % (res["modelo"], res["latencia"]))
         self.bg.run(lambda: self.api("/api/ia/probar", {"modelo": provider + ":"}), finish)
 
-    def use_provider(self, provider):
+    def use_provider(self, provider, model=None):
         self.lab_prov.setCurrentIndex(self.lab_prov.findData(provider))
+        if model:
+            self.lab_modelo.setText(model)
         self.show_page("lab")
         self.info("Laboratorio con %s." % self.M.provider_label(provider))
 
@@ -1507,9 +2087,8 @@ class Main(QMainWindow):
                 done(res)
         self.bg.run(lambda: self.api("/api/ia/probar", {"modelo": provider + ":" + model.text().strip()}), finish)
 
-    # ---------- accesos ----------
     def page_acc(self):
-        scroll, box = self.page_frame("Accesos", "Aplicaciones, carpetas, cuentas y <i style='color:%s'>hardware</i>" % C["rust"])
+        scroll, box = self.page_frame("Accesos", "Perfiles y <em>permisos</em>")
         split = QSplitter(Qt.Horizontal)
         split.setChildrenCollapsible(False)
         box.addWidget(split, 1)
@@ -1544,7 +2123,6 @@ class Main(QMainWindow):
         rbox.addWidget(field("Accesos del perfil", chips))
         self.tabs = QTabWidget()
         self.tabs.setMinimumHeight(330)
-        # aplicaciones
         apps = QWidget()
         al = QVBoxLayout(apps)
         al.setContentsMargins(10, 10, 10, 10)
@@ -1555,7 +2133,6 @@ class Main(QMainWindow):
         self.app_list = self.check_list()
         al.addWidget(self.app_list, 1)
         self.tabs.addTab(apps, "APLICACIONES")
-        # carpetas
         dirs = QWidget()
         dl = QVBoxLayout(dirs)
         dl.setContentsMargins(10, 10, 10, 10)
@@ -1568,14 +2145,12 @@ class Main(QMainWindow):
         drow.addStretch()
         dl.addLayout(drow)
         self.tabs.addTab(dirs, "CARPETAS")
-        # cuentas
         acc = QWidget()
         cl = QVBoxLayout(acc)
         cl.setContentsMargins(10, 10, 10, 10)
         self.acc_list = self.check_list()
         cl.addWidget(self.acc_list)
         self.tabs.addTab(acc, "CUENTAS")
-        # tokens
         tok = QWidget()
         tl = QVBoxLayout(tok)
         tl.setContentsMargins(10, 10, 10, 10)
@@ -1594,7 +2169,6 @@ class Main(QMainWindow):
         trow.addWidget(button("Borrar seleccionado", "red", sm=True, cb=self.delete_token))
         tl.addLayout(trow)
         self.tabs.addTab(tok, "TOKENS")
-        # hardware
         hw = QWidget()
         hl = QVBoxLayout(hw)
         hl.setContentsMargins(10, 10, 10, 10)
@@ -1802,7 +2376,6 @@ class Main(QMainWindow):
                 self.render_profiles()
                 self.render_perfil_combo()
 
-    # ---------- equipo ----------
     def page_eq(self):
         scroll, box = self.page_frame("Equipo", "")
         self.eq_title = box.itemAt(0).layout().itemAt(0).layout().itemAt(1).widget()
@@ -1828,6 +2401,27 @@ class Main(QMainWindow):
         trow.addWidget(button("Abrir terminal", "solid", "terminal", sm=True, cb=self.open_term))
         tbox.addLayout(trow)
         col.addWidget(term)
+        sb, sbox = card()
+        sbox.addWidget(label("SANDBOX LINUX", h2="1"))
+        self.sb_backend = QComboBox()
+        for b in ("bwrap", "firejail", "podman", "worktree", "host"):
+            self.sb_backend.addItem(b, b)
+        self.sb_project = QLineEdit()
+        self.sb_project.setProperty("mono", "1")
+        self.sb_cmd = QLineEdit()
+        self.sb_cmd.setProperty("mono", "1")
+        sbox.addWidget(field("Motor", self.sb_backend))
+        sbox.addWidget(field("Proyecto", self.sb_project))
+        sbox.addWidget(field("Prueba", self.sb_cmd))
+        self.sb_perms = {}
+        prow = FlowLayout(spacing=12)
+        for k, lbl in (("copy_repo", "Copiar repo"), ("writable", "Escritura"), ("exec_tests", "Ejecutar pruebas"), ("no_net", "Sin red"), ("apply", "Aplicar"), ("confirm", "Confirmar")):
+            cb = QCheckBox(lbl)
+            self.sb_perms[k] = cb
+            prow.addWidget(cb)
+        sbox.addLayout(prow)
+        sbox.addWidget(button("Guardar sandbox", "solid", sm=True, cb=self.save_sandbox))
+        col.addWidget(sb)
         av, abox = card()
         abox.addWidget(label("AVISO DE RESPONSABILIDAD", h2="1"))
         self.eq_aviso = label("", wrap=True)
@@ -1856,19 +2450,40 @@ class Main(QMainWindow):
         self.eq_aviso.setText("\n".join(self.M.AVISO))
         self.foot_motor.setText(("● " if e["motor_ok"] else "○ ") + "sandbox " + e["motor"])
         self.foot_puente.setText(("● " if e["puente"] else "○ ") + ("puente activo" if e["puente"] else "puente inactivo"))
+        self.fill_sandbox_form()
+
+    def fill_sandbox_form(self):
+        sb = self.estado.get("sandbox") or {}
+        idx = self.sb_backend.findData(sb.get("backend", "bwrap"))
+        if idx >= 0:
+            self.sb_backend.setCurrentIndex(idx)
+        self.sb_project.setText(sb.get("project", ""))
+        self.sb_cmd.setText(sb.get("cmd", ""))
+        for k, cb in self.sb_perms.items():
+            cb.setChecked(bool(sb.get(k)))
+
+    def save_sandbox(self):
+        if not self.require_aviso():
+            return
+        payload = {"backend": self.sb_backend.currentData(), "project": self.sb_project.text().strip(), "cmd": self.sb_cmd.text().strip()}
+        for k, cb in self.sb_perms.items():
+            payload[k] = cb.isChecked()
+        res = self.call("/api/sandbox/config", payload)
+        if res:
+            self.estado["sandbox"] = res["sandbox"]
+            self.info("Sandbox guardado.")
 
     def open_term(self):
         res = self.call("/api/terminal", {"ruta": self.term_dir.text()})
         if res:
             self.info("Terminal abierta (%s)." % res["terminal"])
 
-    # ---------- cierre ----------
     def closeEvent(self, event):
         if self.runner.busy():
             if not self.confirm("Hay un laboratorio en marcha", "Si cierras Ícaro se detiene. Puedes continuarlo después desde el historial.", "Detener y salir"):
                 event.ignore()
                 return
-            self.runner.stop.set()
+            self.runner.stop.set(); self.runner.orq.stop_run()
             if self.runner.ui:
                 self.runner.ui.decide({"respuesta": "d"})
             if self.runner.thread:

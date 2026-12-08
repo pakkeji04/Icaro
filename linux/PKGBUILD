@@ -1,20 +1,17 @@
-# Proyecto Ícaro: paquete para Arch Linux y derivadas (CachyOS, EndeavourOS, Manjaro, Garuda…)
-# Desde esta carpeta (linux/):   makepkg -si
-# Sin clonar nada:               curl -fsSL https://pakkeji04.github.io/Icaro/i | bash -s -- --paquete
 pkgname=icaro
-pkgver=2.8
+pkgver=3.1
 pkgrel=1
-pkgdesc="Terminal de IA, laboratorio y app de escritorio de Proyecto Ícaro"
+pkgdesc="Orquestador multi-IA, terminal y laboratorio de Proyecto Ícaro"
 arch=('any')
 url="https://pakkeji04.github.io/Icaro"
 license=('custom')
 depends=('python' 'pyside6' 'bubblewrap' 'git')
-optdepends=('github-cli: acceso a tu cuenta de GitHub'
-            'libsecret: claves y tokens en el llavero del sistema'
-            'libnotify: aviso de escritorio cuando la IA pide permiso'
-            'sudo: /root en la terminal de IA'
-            'firejail: motor de sandbox alternativo'
-            'podman: motor de sandbox con contenedores'
+optdepends=('github-cli: acceso a GitHub'
+            'libsecret: llavero del sistema'
+            'libnotify: notificaciones'
+            'sudo: /root en terminal'
+            'firejail: sandbox alternativo'
+            'podman: sandbox con contenedores'
             'ollama: IA local')
 source=('icaro.py' 'icaro_app.py' 'app.html' 'icaro.svg')
 sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP')
@@ -32,13 +29,13 @@ package() {
 [Desktop Entry]
 Type=Application
 Name=Ícaro
-GenericName=Laboratorio de IA
-Comment=Laboratorio de IA, aplicaciones, cuentas y accesos de Proyecto Ícaro
+GenericName=Orquestador y laboratorio de IA
+Comment=Orquestador multi-IA, laboratorio y accesos de Proyecto Ícaro
 Exec=icaro app
 Icon=icaro
 Terminal=false
 Categories=Development;Utility;Qt;
-Keywords=IA;AI;laboratorio;icaro;
+Keywords=IA;AI;orquestador;laboratorio;icaro;
 StartupWMClass=icaro
 DESKTOP
 }
